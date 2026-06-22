@@ -1,0 +1,19 @@
+moBQL
+Copyright 2026 Bernardo Taveira
+
+This product includes software ported from and inspired by cuBQL,
+NVIDIA's CUDA Bounding-Volume-Hierarchy Query Library.
+
+  cuBQL
+  Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  Licensed under the Apache License, Version 2.0.
+  https://github.com/ingowald/cuBQL
+
+The BVH wire format, builder algorithms (LBVH / spatial-median), and
+traversal patterns in this project are derived from cuBQL. Source files
+that port specific cuBQL routines reference the originating cuBQL headers
+in comments.
+
+This product bundles moradix (external/moradix), a Mojo radix-sort library
+by Bernardo Taveira, licensed under the Apache License, Version 2.0 with
+LLVM exceptions. See external/moradix/LICENSE.

@@ -1,0 +1,29 @@
+# Pixi / environment
+.pixi/
+*.lock.bak
+
+# Mojo / build artifacts
+*.o
+*.so
+*.mojopkg
+__pycache__/
+
+# Compiled benchmark / test binaries (built from .mojo / .cu sources)
+/bench_builders
+/test_gpu_builders
+benchmarks/bench_cubql
+benchmarks/bench_cub_radix
+benchmarks/validate_cubql
+benchmarks/_val/
+benchmarks/*.o
+# Any extension-less ELF executables produced next to their sources
+# (keep .mojo / .cu / Makefile, ignore the built artifacts)
+
+# Claude Code
+.claude
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

@@ -1,0 +1,23 @@
+[workspace]
+name = "mobql"
+channels = ["https://conda.modular.com/max", "conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+mojo = "==0.26.2.0"
+
+[tasks]
+test = "mojo run -I src -I external/moradix/src tests/test_aabb.mojo && mojo run -I src -I external/moradix/src tests/test_bvh_build.mojo && mojo run -I src -I external/moradix/src tests/test_queries.mojo && mojo run -I src -I external/moradix/src tests/test_gpu.mojo && mojo run -I src -I external/moradix/src tests/test_gpu_builders.mojo"
+test-aabb = "mojo run -I src -I external/moradix/src tests/test_aabb.mojo"
+test-build = "mojo run -I src -I external/moradix/src tests/test_bvh_build.mojo"
+test-queries = "mojo run -I src -I external/moradix/src tests/test_queries.mojo"
+test-gpu = "mojo run -I src -I external/moradix/src tests/test_gpu.mojo"
+test-gpu-builders = "mojo run -I src -I external/moradix/src tests/test_gpu_builders.mojo"
+example = "mojo run -I src -I external/moradix/src examples/basic_query.mojo"
+bench = "mojo run -I src -I external/moradix/src benchmarks/bench_cpu_vs_gpu.mojo"
+bench-builders = "mojo run -I src -I external/moradix/src benchmarks/bench_builders.mojo"
+bench-cubql = "cd benchmarks && make bench_cubql && ./bench_cubql"
+bench-vs-cubql = "mojo run -I src -I external/moradix/src benchmarks/bench_vs_cubql.mojo"
+bench-cub-radix = "cd benchmarks && make bench_cub_radix && ./bench_cub_radix"
+bench-moradix = "cd external/moradix && mojo run -I src benchmarks/bench_moradix.mojo"
+validate = "cd benchmarks && make validate_cubql && ./validate_cubql _val 100000 10000 && cd .. && mojo run -I src -I external/moradix/src benchmarks/validate_vs_cubql.mojo benchmarks/_val"
