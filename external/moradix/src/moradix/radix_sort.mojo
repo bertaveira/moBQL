@@ -22,7 +22,7 @@ known to be zero or constant. Big win for moBQL's spatial-median builder
 style Mortons use 10 bits per axis × 3 axes).
 """
 
-from gpu.host import DeviceContext, DeviceBuffer
+from std.gpu.host import DeviceContext, DeviceBuffer
 
 from ._kernels import (
     _radix_global_histogram_passes_kernel,
@@ -40,16 +40,16 @@ from ._kernels import (
 )
 
 
-alias U32 = DType.uint32
-alias U64 = DType.uint64
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
 
 # Block size for the tiny zero-buffer init kernel. Anything reasonable
 # works since it's bandwidth-bound.
-alias _ZERO_BLOCK_SIZE: Int = 256
+comptime _ZERO_BLOCK_SIZE: Int = 256
 
 
 @always_inline
-fn _pass_range(begin_bit: Int, end_bit: Int) -> Tuple[Int, Int]:
+def _pass_range(begin_bit: Int, end_bit: Int) -> Tuple[Int, Int]:
     """Return `(pass_first, num_passes)` for the bit range `[begin_bit,
     end_bit)`. `pass_first * RADIX_BITS` gives the LSB of the first pass,
     `(pass_first + num_passes - 1) * RADIX_BITS` the LSB of the last.
@@ -71,7 +71,7 @@ fn _pass_range(begin_bit: Int, end_bit: Int) -> Tuple[Int, Int]:
 # ── Public API: defaults to onesweep ─────────────────────────────────────
 
 
-fn radix_sort_keys[
+def radix_sort_keys[
     KeyDType: DType,
 ](
     ctx: DeviceContext,
@@ -98,7 +98,7 @@ fn radix_sort_keys[
     )
 
 
-fn radix_sort_pairs[
+def radix_sort_pairs[
     KeyDType: DType,
     ValueDType: DType,
 ](
@@ -127,7 +127,7 @@ fn radix_sort_pairs[
 # ── Onesweep / decoupled-lookback impl (Phase 5) ─────────────────────────
 
 
-fn radix_sort_keys_onesweep[
+def radix_sort_keys_onesweep[
     KeyDType: DType,
 ](
     ctx: DeviceContext,
@@ -146,10 +146,7 @@ fn radix_sort_keys_onesweep[
     decoupled-lookback + scatter; reads its slice of the global digit
     offsets and uses its slice of the descriptor table + queue counter.
     """
-    constrained[
-        KeyDType == U64,
-        "moradix v0 only supports DType.uint64 keys",
-    ]()
+    comptime assert KeyDType == U64, "moradix v0 only supports DType.uint64 keys"
 
     if n <= 1:
         return keys_a^
@@ -174,38 +171,26 @@ fn radix_sort_keys_onesweep[
     var hist_total = num_passes * per_pass_hist
     var desc_total = num_passes * per_pass_desc
     var hist_grid = (hist_total + _ZERO_BLOCK_SIZE - 1) // _ZERO_BLOCK_SIZE
-    ctx.enqueue_function[
-        _radix_zero_u32_kernel, _radix_zero_u32_kernel
-    ](
+    ctx.enqueue_function[_radix_zero_u32_kernel](
         d_global_hist, hist_total,
         grid_dim=hist_grid, block_dim=_ZERO_BLOCK_SIZE,
     )
     var desc_grid = (desc_total + _ZERO_BLOCK_SIZE - 1) // _ZERO_BLOCK_SIZE
-    ctx.enqueue_function[
-        _radix_zero_u32_kernel, _radix_zero_u32_kernel
-    ](
+    ctx.enqueue_function[_radix_zero_u32_kernel](
         d_descriptors, desc_total,
         grid_dim=desc_grid, block_dim=_ZERO_BLOCK_SIZE,
     )
-    ctx.enqueue_function[
-        _radix_zero_u32_kernel, _radix_zero_u32_kernel
-    ](
+    ctx.enqueue_function[_radix_zero_u32_kernel](
         d_queue, num_passes,
         grid_dim=1, block_dim=_ZERO_BLOCK_SIZE,
     )
 
     # Active-passes histogram + scan run once over keys_a (the input).
-    ctx.enqueue_function[
-        _radix_global_histogram_passes_kernel,
-        _radix_global_histogram_passes_kernel,
-    ](
+    ctx.enqueue_function[_radix_global_histogram_passes_kernel](
         keys_a, d_global_hist, n, pass_first, num_passes,
         grid_dim=num_blocks, block_dim=BLOCK_SIZE,
     )
-    ctx.enqueue_function[
-        _radix_global_scan_passes_kernel,
-        _radix_global_scan_passes_kernel,
-    ](
+    ctx.enqueue_function[_radix_global_scan_passes_kernel](
         d_global_hist,
         grid_dim=num_passes, block_dim=32,
     )
@@ -221,18 +206,14 @@ fn radix_sort_keys_onesweep[
         var queue_slice = queue_ptr + p
 
         if p % 2 == 0:
-            ctx.enqueue_function[
-                _radix_onesweep_keys_kernel, _radix_onesweep_keys_kernel
-            ](
+            ctx.enqueue_function[_radix_onesweep_keys_kernel](
                 keys_a.unsafe_ptr(), keys_b.unsafe_ptr(),
                 hist_slice, desc_slice, queue_slice,
                 n, shift,
                 grid_dim=num_blocks, block_dim=BLOCK_SIZE,
             )
         else:
-            ctx.enqueue_function[
-                _radix_onesweep_keys_kernel, _radix_onesweep_keys_kernel
-            ](
+            ctx.enqueue_function[_radix_onesweep_keys_kernel](
                 keys_b.unsafe_ptr(), keys_a.unsafe_ptr(),
                 hist_slice, desc_slice, queue_slice,
                 n, shift,
@@ -245,7 +226,7 @@ fn radix_sort_keys_onesweep[
         return keys_b^
 
 
-fn radix_sort_pairs_onesweep[
+def radix_sort_pairs_onesweep[
     KeyDType: DType,
     ValueDType: DType,
 ](
@@ -260,14 +241,8 @@ fn radix_sort_pairs_onesweep[
     end_bit: Int = 64,
 ) raises -> Tuple[DeviceBuffer[KeyDType], DeviceBuffer[ValueDType]]:
     """Onesweep key+value sort. See `radix_sort_keys_onesweep`."""
-    constrained[
-        KeyDType == U64,
-        "moradix v0 only supports DType.uint64 keys",
-    ]()
-    constrained[
-        ValueDType == U32,
-        "moradix v0 only supports DType.uint32 values",
-    ]()
+    comptime assert KeyDType == U64, "moradix v0 only supports DType.uint64 keys"
+    comptime assert ValueDType == U32, "moradix v0 only supports DType.uint32 values"
 
     if n <= 1:
         return (keys_a^, vals_a^)
@@ -291,37 +266,25 @@ fn radix_sort_pairs_onesweep[
     var hist_total = num_passes * per_pass_hist
     var desc_total = num_passes * per_pass_desc
     var hist_grid = (hist_total + _ZERO_BLOCK_SIZE - 1) // _ZERO_BLOCK_SIZE
-    ctx.enqueue_function[
-        _radix_zero_u32_kernel, _radix_zero_u32_kernel
-    ](
+    ctx.enqueue_function[_radix_zero_u32_kernel](
         d_global_hist, hist_total,
         grid_dim=hist_grid, block_dim=_ZERO_BLOCK_SIZE,
     )
     var desc_grid = (desc_total + _ZERO_BLOCK_SIZE - 1) // _ZERO_BLOCK_SIZE
-    ctx.enqueue_function[
-        _radix_zero_u32_kernel, _radix_zero_u32_kernel
-    ](
+    ctx.enqueue_function[_radix_zero_u32_kernel](
         d_descriptors, desc_total,
         grid_dim=desc_grid, block_dim=_ZERO_BLOCK_SIZE,
     )
-    ctx.enqueue_function[
-        _radix_zero_u32_kernel, _radix_zero_u32_kernel
-    ](
+    ctx.enqueue_function[_radix_zero_u32_kernel](
         d_queue, num_passes,
         grid_dim=1, block_dim=_ZERO_BLOCK_SIZE,
     )
 
-    ctx.enqueue_function[
-        _radix_global_histogram_passes_kernel,
-        _radix_global_histogram_passes_kernel,
-    ](
+    ctx.enqueue_function[_radix_global_histogram_passes_kernel](
         keys_a, d_global_hist, n, pass_first, num_passes,
         grid_dim=num_blocks, block_dim=BLOCK_SIZE,
     )
-    ctx.enqueue_function[
-        _radix_global_scan_passes_kernel,
-        _radix_global_scan_passes_kernel,
-    ](
+    ctx.enqueue_function[_radix_global_scan_passes_kernel](
         d_global_hist,
         grid_dim=num_passes, block_dim=32,
     )
@@ -337,10 +300,7 @@ fn radix_sort_pairs_onesweep[
         var queue_slice = queue_ptr + p
 
         if p % 2 == 0:
-            ctx.enqueue_function[
-                _radix_onesweep_pairs_u32_kernel,
-                _radix_onesweep_pairs_u32_kernel,
-            ](
+            ctx.enqueue_function[_radix_onesweep_pairs_u32_kernel](
                 keys_a.unsafe_ptr(), keys_b.unsafe_ptr(),
                 vals_a.unsafe_ptr(), vals_b.unsafe_ptr(),
                 hist_slice, desc_slice, queue_slice,
@@ -348,10 +308,7 @@ fn radix_sort_pairs_onesweep[
                 grid_dim=num_blocks, block_dim=BLOCK_SIZE,
             )
         else:
-            ctx.enqueue_function[
-                _radix_onesweep_pairs_u32_kernel,
-                _radix_onesweep_pairs_u32_kernel,
-            ](
+            ctx.enqueue_function[_radix_onesweep_pairs_u32_kernel](
                 keys_b.unsafe_ptr(), keys_a.unsafe_ptr(),
                 vals_b.unsafe_ptr(), vals_a.unsafe_ptr(),
                 hist_slice, desc_slice, queue_slice,

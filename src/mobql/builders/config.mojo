@@ -5,20 +5,20 @@ struct BuildMethod(TrivialRegisterPassable, Copyable):
     """Builder selector, matches `cuBQL::BuildConfig::BuildMethod`."""
 
     var value: Int
-    alias SPATIAL_MEDIAN = BuildMethod(0)
-    alias SAH = BuildMethod(1)
-    alias ELH = BuildMethod(2)
+    comptime SPATIAL_MEDIAN = BuildMethod(0)
+    comptime SAH = BuildMethod(1)
+    comptime ELH = BuildMethod(2)
 
     @always_inline
-    fn __init__(out self, v: Int):
+    def __init__(out self, v: Int):
         self.value = v
 
     @always_inline
-    fn __eq__(self, other: Self) -> Bool:
+    def __eq__(self, other: Self) -> Bool:
         return self.value == other.value
 
     @always_inline
-    fn __ne__(self, other: Self) -> Bool:
+    def __ne__(self, other: Self) -> Bool:
         return self.value != other.value
 
 
@@ -45,13 +45,13 @@ struct BuildConfig(Copyable, Movable):
     var build_method: BuildMethod
     var use_sah: Bool  # deprecated; prefer build_method == SAH
 
-    fn __init__(out self):
+    def __init__(out self):
         self.make_leaf_threshold = 1
         self.max_allowed_leaf_size = 1 << 15
         self.build_method = BuildMethod.SPATIAL_MEDIAN
         self.use_sah = False
 
-    fn __init__(
+    def __init__(
         out self,
         max_leaf_size: Int,
         use_sah: Bool = False,
@@ -64,17 +64,17 @@ struct BuildConfig(Copyable, Movable):
         self.use_sah = use_sah
 
     @always_inline
-    fn max_leaf_size(self) -> Int:
+    def max_leaf_size(self) -> Int:
         """Deprecated alias for `make_leaf_threshold`."""
         return self.make_leaf_threshold
 
-    fn __copyinit__(out self, copy: Self):
+    def __init__(out self, *, copy: Self):
         self.make_leaf_threshold = copy.make_leaf_threshold
         self.max_allowed_leaf_size = copy.max_allowed_leaf_size
         self.build_method = copy.build_method
         self.use_sah = copy.use_sah
 
-    fn __moveinit__(out self, deinit take: Self):
+    def __init__(out self, *, deinit take: Self):
         self.make_leaf_threshold = take.make_leaf_threshold
         self.max_allowed_leaf_size = take.max_allowed_leaf_size
         self.build_method = take.build_method

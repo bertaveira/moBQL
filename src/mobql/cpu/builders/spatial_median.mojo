@@ -4,7 +4,7 @@ Partitions primitives at the spatial median along the widest axis.
 Simple, produces reasonable quality trees. CPU implementation.
 """
 
-from memory import UnsafePointer, alloc
+from std.memory import UnsafePointer, alloc
 from ...vec3 import Vec3
 from ...aabb import AABB3
 from ...bvh import BVHNode
@@ -12,7 +12,7 @@ from ..bvh import BinaryBVH
 from ...builders.config import BuildConfig
 
 
-fn _compute_bounds[T: DType](
+def _compute_bounds[T: DType](
     points: UnsafePointer[Vec3[T], MutAnyOrigin],
     prim_ids: UnsafePointer[UInt32, MutAnyOrigin],
     start: Int,
@@ -25,7 +25,7 @@ fn _compute_bounds[T: DType](
     return box
 
 
-fn _partition_spatial_median[T: DType](
+def _partition_spatial_median[T: DType](
     points: UnsafePointer[Vec3[T], MutAnyOrigin],
     prim_ids: UnsafePointer[UInt32, MutAnyOrigin],
     start: Int,
@@ -60,7 +60,7 @@ fn _partition_spatial_median[T: DType](
     return left
 
 
-fn build_spatial_median[T: DType](
+def build_spatial_median[T: DType](
     points: UnsafePointer[Vec3[T], MutAnyOrigin],
     num_prims: Int,
     config: BuildConfig = BuildConfig(),

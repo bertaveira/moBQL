@@ -1,7 +1,7 @@
 """Basic end-to-end example: build a BVH over a point cloud and query it."""
 
-from memory import UnsafePointer, alloc
-from math import sqrt
+from std.memory import UnsafePointer, alloc
+from std.math import sqrt
 
 from mobql.vec3 import Vec3
 from mobql.cpu.builders.spatial_median import build_spatial_median
@@ -11,7 +11,7 @@ from mobql.cpu.queries.knn import find_knn
 from mobql.cpu.queries.range import find_in_range
 
 
-fn main() raises:
+def main() raises:
     # Create a simple point cloud (100 points on a grid)
     var num_points = 100
     var points = alloc[Vec3[DType.float32]](num_points)

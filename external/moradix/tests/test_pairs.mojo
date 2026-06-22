@@ -1,25 +1,25 @@
 """Correctness tests for `radix_sort_pairs[DType.uint64, DType.uint32]`."""
 
-from testing import assert_equal, assert_true
-from memory import alloc, memcpy
-from random import rand, seed
-from gpu.host import DeviceContext
+from std.testing import assert_equal, assert_true
+from std.memory import alloc, memcpy
+from std.random import rand, seed
+from std.gpu.host import DeviceContext
 
 from moradix import radix_sort_pairs
 
 
-alias U32 = DType.uint32
-alias U64 = DType.uint64
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
 
 
-fn _is_sorted_ascending(p: UnsafePointer[UInt64, MutAnyOrigin], n: Int) -> Bool:
+def _is_sorted_ascending(p: UnsafePointer[UInt64, MutAnyOrigin], n: Int) -> Bool:
     for i in range(1, n):
         if p[i - 1] > p[i]:
             return False
     return True
 
 
-fn test_pairs_basic() raises:
+def test_pairs_basic() raises:
     """Pairs sort: keys ascend, values follow."""
     var ctx = DeviceContext()
     var n = 1000
@@ -68,7 +68,7 @@ fn test_pairs_basic() raises:
     host_vals.free()
 
 
-fn test_pairs_random_10k() raises:
+def test_pairs_random_10k() raises:
     """10K random key+value pairs — verify k:v consistency post-sort."""
     var ctx = DeviceContext()
     var n = 10_000
@@ -131,7 +131,7 @@ fn test_pairs_random_10k() raises:
     host_vals.free()
 
 
-fn main() raises:
+def main() raises:
     test_pairs_basic()
     test_pairs_random_10k()
     print("test_pairs: all 2 tests passed")

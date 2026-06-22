@@ -10,5 +10,5 @@ trait Boundable:
     Users implement this for custom primitive types (e.g., triangles, spheres).
     """
 
-    fn bounds[T: DType](self) -> AABB3[T]:
+    def bounds[T: DType](self) -> AABB3[T]:
         ...

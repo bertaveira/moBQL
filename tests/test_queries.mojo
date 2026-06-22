@@ -1,8 +1,8 @@
 """Tests for point cloud queries (closest point, kNN, range)."""
 
-from testing import assert_true, assert_equal
-from memory import UnsafePointer, alloc
-from math import sqrt
+from std.testing import assert_true, assert_equal
+from std.memory import UnsafePointer, alloc
+from std.math import sqrt
 
 from mobql.vec3 import Vec3
 from mobql.cpu.bvh import BinaryBVH
@@ -14,7 +14,7 @@ from mobql.cpu.queries.knn import find_knn, KNNResult
 from mobql.cpu.queries.range import find_in_range, RangeResult
 
 
-fn _make_grid_points(n: Int) -> UnsafePointer[Vec3[DType.float32], MutAnyOrigin]:
+def _make_grid_points(n: Int) -> UnsafePointer[Vec3[DType.float32], MutAnyOrigin]:
     """Create a 1D grid of points at integer positions."""
     var points = alloc[Vec3[DType.float32]](n)
     for i in range(n):
@@ -22,7 +22,7 @@ fn _make_grid_points(n: Int) -> UnsafePointer[Vec3[DType.float32], MutAnyOrigin]
     return points
 
 
-fn _brute_force_closest(
+def _brute_force_closest(
     points: UnsafePointer[Vec3[DType.float32], MutAnyOrigin],
     num: Int,
     query: Vec3[DType.float32],
@@ -38,7 +38,7 @@ fn _brute_force_closest(
     return best_id
 
 
-fn test_closest_point_exact_match() raises:
+def test_closest_point_exact_match() raises:
     """Query point is exactly on a cloud point."""
     var num = 10
     var points = _make_grid_points(num)
@@ -54,7 +54,7 @@ fn test_closest_point_exact_match() raises:
     points.free()
 
 
-fn test_closest_point_between() raises:
+def test_closest_point_between() raises:
     """Query point between two cloud points."""
     var num = 10
     var points = _make_grid_points(num)
@@ -70,7 +70,7 @@ fn test_closest_point_between() raises:
     points.free()
 
 
-fn test_closest_point_vs_brute_force() raises:
+def test_closest_point_vs_brute_force() raises:
     """Compare BVH closest-point against brute force on a larger set."""
     var num = 50
     var points = alloc[Vec3[DType.float32]](num)
@@ -98,7 +98,7 @@ fn test_closest_point_vs_brute_force() raises:
     points.free()
 
 
-fn test_knn_basic() raises:
+def test_knn_basic() raises:
     """Find 3 nearest neighbors on a simple grid."""
     var num = 10
     var points = _make_grid_points(num)
@@ -120,7 +120,7 @@ fn test_knn_basic() raises:
     points.free()
 
 
-fn test_knn_all_points() raises:
+def test_knn_all_points() raises:
     """Request more neighbors than available points."""
     var num = 5
     var points = _make_grid_points(num)
@@ -135,7 +135,7 @@ fn test_knn_all_points() raises:
     points.free()
 
 
-fn test_knn_sorted_output() raises:
+def test_knn_sorted_output() raises:
     """Phase 3c: kNN results are returned sorted ascending by distance.
 
     cuBQL's insert_linear keeps candidates sorted; tests confirm moBQL
@@ -158,7 +158,7 @@ fn test_knn_sorted_output() raises:
     points.free()
 
 
-fn test_range_query_basic() raises:
+def test_range_query_basic() raises:
     """Find all points within radius."""
     var num = 10
     var points = _make_grid_points(num)
@@ -185,7 +185,7 @@ fn test_range_query_basic() raises:
     points.free()
 
 
-fn test_range_query_empty() raises:
+def test_range_query_empty() raises:
     """No points within radius."""
     var num = 5
     var points = _make_grid_points(num)
@@ -200,7 +200,7 @@ fn test_range_query_empty() raises:
     points.free()
 
 
-fn test_range_query_all() raises:
+def test_range_query_all() raises:
     """All points within radius."""
     var num = 5
     var points = _make_grid_points(num)  # 0..4
@@ -215,7 +215,7 @@ fn test_range_query_all() raises:
     points.free()
 
 
-fn main() raises:
+def main() raises:
     test_closest_point_exact_match()
     test_closest_point_between()
     test_closest_point_vs_brute_force()

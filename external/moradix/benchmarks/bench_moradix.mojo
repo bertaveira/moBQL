@@ -7,21 +7,21 @@ values for pairs, matching the cub bench).
 Timing covers ONLY the sort kernels + sync — no upload/download.
 """
 
-from time import perf_counter_ns
-from random import seed, rand
-from memory import alloc, memcpy
-from gpu.host import DeviceContext, DeviceBuffer
+from std.time import perf_counter_ns
+from std.random import seed, rand
+from std.memory import alloc, memcpy
+from std.gpu.host import DeviceContext, DeviceBuffer
 
 from moradix import radix_sort_keys, radix_sort_pairs
 
 
-alias U32 = DType.uint32
-alias U64 = DType.uint64
-alias _N_WARMUP: Int = 1
-alias _N_RUNS: Int = 5
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
+comptime _N_WARMUP: Int = 1
+comptime _N_RUNS: Int = 5
 
 
-fn _gen_random_u64(n: Int, seed_v: Int) -> UnsafePointer[UInt64, MutAnyOrigin]:
+def _gen_random_u64(n: Int, seed_v: Int) -> UnsafePointer[UInt64, MutAnyOrigin]:
     seed(seed_v)
     var raw = alloc[UInt32](n * 2)
     rand(raw, n * 2)
@@ -33,11 +33,11 @@ fn _gen_random_u64(n: Int, seed_v: Int) -> UnsafePointer[UInt64, MutAnyOrigin]:
 
 
 @always_inline
-fn _ms_since(t0: UInt) -> Float64:
+def _ms_since(t0: UInt) -> Float64:
     return Float64(perf_counter_ns() - t0) / 1.0e6
 
 
-fn bench_keys(ctx: DeviceContext, n: Int) raises -> Float64:
+def bench_keys(ctx: DeviceContext, n: Int) raises -> Float64:
     """Returns avg ms over `_N_RUNS` runs (after `_N_WARMUP` warmups)."""
     var host = _gen_random_u64(n, 42 + n)
     var hbuf = ctx.enqueue_create_host_buffer[U64](n)
@@ -68,7 +68,7 @@ fn bench_keys(ctx: DeviceContext, n: Int) raises -> Float64:
     return total / Float64(_N_RUNS)
 
 
-fn bench_pairs(ctx: DeviceContext, n: Int) raises -> Float64:
+def bench_pairs(ctx: DeviceContext, n: Int) raises -> Float64:
     """Returns avg ms over `_N_RUNS` runs (after `_N_WARMUP` warmups)."""
     var host_k = _gen_random_u64(n, 1234 + n)
     var hk = ctx.enqueue_create_host_buffer[U64](n)
@@ -115,7 +115,7 @@ fn bench_pairs(ctx: DeviceContext, n: Int) raises -> Float64:
     return total / Float64(_N_RUNS)
 
 
-fn main() raises:
+def main() raises:
     print("================================================================")
     print("moradix Benchmark (apples-to-apples with cub)")
     print("================================================================")

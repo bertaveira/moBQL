@@ -1,7 +1,7 @@
 """Tests for BVH builders."""
 
-from testing import assert_true, assert_false, assert_equal
-from memory import UnsafePointer, alloc
+from std.testing import assert_true, assert_false, assert_equal
+from std.memory import UnsafePointer, alloc
 
 from mobql.vec3 import Vec3
 from mobql.aabb import AABB3
@@ -12,7 +12,7 @@ from mobql.cpu.builders.lbvh import build_lbvh, morton_code_30bit
 from mobql.cpu.builders.spatial_median import build_spatial_median
 
 
-fn test_morton_code_ordering() raises:
+def test_morton_code_ordering() raises:
     """Points that are spatially close should have similar Morton codes."""
     var scene_lo = Vec3[DType.float32](0.0, 0.0, 0.0)
     var scene_hi = Vec3[DType.float32](10.0, 10.0, 10.0)
@@ -27,7 +27,7 @@ fn test_morton_code_ordering() raises:
     assert_true(c3 > c1)
 
 
-fn test_morton_code_corners() raises:
+def test_morton_code_corners() raises:
     """Corner points should produce extreme Morton codes."""
     var scene_lo = Vec3[DType.float32](0.0, 0.0, 0.0)
     var scene_hi = Vec3[DType.float32](1.0, 1.0, 1.0)
@@ -39,7 +39,7 @@ fn test_morton_code_corners() raises:
     assert_true(c_max > c_origin)
 
 
-fn _make_point_cloud(num: Int) -> UnsafePointer[Vec3[DType.float32], MutAnyOrigin]:
+def _make_point_cloud(num: Int) -> UnsafePointer[Vec3[DType.float32], MutAnyOrigin]:
     """Create a simple point cloud on a grid."""
     var points = alloc[Vec3[DType.float32]](num)
     for i in range(num):
@@ -48,7 +48,7 @@ fn _make_point_cloud(num: Int) -> UnsafePointer[Vec3[DType.float32], MutAnyOrigi
     return points
 
 
-fn _verify_bvh_structure[T: DType](bvh: BinaryBVH[T]) raises:
+def _verify_bvh_structure[T: DType](bvh: BinaryBVH[T]) raises:
     """Verify basic BVH structural invariants."""
     assert_true(bvh.is_valid())
     assert_true(bvh.num_nodes > 0)
@@ -95,7 +95,7 @@ fn _verify_bvh_structure[T: DType](bvh: BinaryBVH[T]) raises:
             assert_true(offset + count <= bvh.num_prims)
 
 
-fn test_lbvh_single_point() raises:
+def test_lbvh_single_point() raises:
     var points = alloc[Vec3[DType.float32]](1)
     points[0] = Vec3[DType.float32](1.0, 2.0, 3.0)
 
@@ -108,7 +108,7 @@ fn test_lbvh_single_point() raises:
     points.free()
 
 
-fn test_lbvh_two_points() raises:
+def test_lbvh_two_points() raises:
     var points = alloc[Vec3[DType.float32]](2)
     points[0] = Vec3[DType.float32](0.0, 0.0, 0.0)
     points[1] = Vec3[DType.float32](1.0, 1.0, 1.0)
@@ -120,7 +120,7 @@ fn test_lbvh_two_points() raises:
     points.free()
 
 
-fn test_lbvh_small_cloud() raises:
+def test_lbvh_small_cloud() raises:
     var num = 16
     var points = _make_point_cloud(num)
 
@@ -145,7 +145,7 @@ fn test_lbvh_small_cloud() raises:
     points.free()
 
 
-fn test_lbvh_medium_cloud() raises:
+def test_lbvh_medium_cloud() raises:
     var num = 100
     var points = _make_point_cloud(num)
 
@@ -155,7 +155,7 @@ fn test_lbvh_medium_cloud() raises:
     points.free()
 
 
-fn test_spatial_median_single_point() raises:
+def test_spatial_median_single_point() raises:
     var points = alloc[Vec3[DType.float32]](1)
     points[0] = Vec3[DType.float32](1.0, 2.0, 3.0)
 
@@ -168,7 +168,7 @@ fn test_spatial_median_single_point() raises:
     points.free()
 
 
-fn test_spatial_median_small_cloud() raises:
+def test_spatial_median_small_cloud() raises:
     var num = 16
     var points = _make_point_cloud(num)
 
@@ -178,7 +178,7 @@ fn test_spatial_median_small_cloud() raises:
     points.free()
 
 
-fn test_spatial_median_with_leaf_size() raises:
+def test_spatial_median_with_leaf_size() raises:
     var num = 32
     var points = _make_point_cloud(num)
 
@@ -196,7 +196,7 @@ fn test_spatial_median_with_leaf_size() raises:
     points.free()
 
 
-fn test_spatial_median_medium_cloud() raises:
+def test_spatial_median_medium_cloud() raises:
     var num = 100
     var points = _make_point_cloud(num)
 
@@ -206,7 +206,7 @@ fn test_spatial_median_medium_cloud() raises:
     points.free()
 
 
-fn test_cpu_lbvh_with_leaf_size() raises:
+def test_cpu_lbvh_with_leaf_size() raises:
     """Phase 1 A1: CPU LBVH must respect max_leaf_size (previously ignored)."""
     var num = 1024
     var points = _make_point_cloud(num)
@@ -230,7 +230,7 @@ fn test_cpu_lbvh_with_leaf_size() raises:
     points.free()
 
 
-fn test_cpu_lbvh_leaf_size_1_matches_karras() raises:
+def test_cpu_lbvh_leaf_size_1_matches_karras() raises:
     """Phase 1 A1: with max_leaf_size=1 (default), every prim gets its own leaf."""
     var num = 128
     var points = _make_point_cloud(num)
@@ -250,7 +250,7 @@ fn test_cpu_lbvh_leaf_size_1_matches_karras() raises:
     points.free()
 
 
-fn test_node_bit_layout() raises:
+def test_node_bit_layout() raises:
     """Phase 2 C1: round-trip offset/count through the packed UInt64 admin."""
     # Leaf: offset=0xABCDEF, count=7 (well within 48-bit offset / 16-bit count).
     var leaf = BVHNode[DType.float32].make_leaf(
@@ -277,7 +277,7 @@ fn test_node_bit_layout() raises:
     assert_equal(Int(big.count()), 0xFFFF)
 
 
-fn test_node_1_is_sentinel() raises:
+def test_node_1_is_sentinel() raises:
     """Phase 2 C2: non-trivial BVH reserves node 1 as zeroed sentinel."""
     var num = 16
     var points = _make_point_cloud(num)
@@ -295,7 +295,7 @@ fn test_node_1_is_sentinel() raises:
     points.free()
 
 
-fn _bvh_depth(bvh: BinaryBVH[DType.float32], node_idx: Int) -> Int:
+def _bvh_depth(bvh: BinaryBVH[DType.float32], node_idx: Int) -> Int:
     """Recursive depth — inner node depth = 1 + max(left, right); leaf depth = 1."""
     var n = bvh.nodes[node_idx]
     if n.is_leaf():
@@ -307,7 +307,7 @@ fn _bvh_depth(bvh: BinaryBVH[DType.float32], node_idx: Int) -> Int:
     return 1 + r
 
 
-fn test_spatial_median_degenerate_cluster() raises:
+def test_spatial_median_degenerate_cluster() raises:
     """Phase 1 A2: 128 coincident points must not produce an O(n) chain.
 
     Before the fix, the (1, n-1) fallback on empty partitions caused linear
@@ -331,7 +331,7 @@ fn test_spatial_median_degenerate_cluster() raises:
     points.free()
 
 
-fn main() raises:
+def main() raises:
     test_morton_code_ordering()
     test_morton_code_corners()
     test_lbvh_single_point()

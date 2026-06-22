@@ -7,20 +7,20 @@ Data is passed as raw UnsafePointer[Float32/UInt32, MutAnyOrigin] and bitcast in
 kernel to Vec3/AABB3/BVHNode types.
 """
 
-from gpu.host import DeviceContext, DeviceBuffer, HostBuffer
-from gpu import thread_idx, block_idx, block_dim
-from memory import UnsafePointer, alloc, memcpy
-from math import inf
-from collections import InlineArray
+from std.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
+from std.gpu import thread_idx, block_idx, block_dim
+from std.memory import UnsafePointer, alloc, memcpy
+from std.math import inf
+from std.collections import InlineArray
 
 from ..vec3 import Vec3
 from ..aabb import AABB3
 from ..bvh import BVHNode, BinaryBVH, VEC3_F32_COUNT
 
 
-alias F32 = DType.float32
-alias U32 = DType.uint32
-alias THREADS_PER_BLOCK = 256
+comptime F32 = DType.float32
+comptime U32 = DType.uint32
+comptime THREADS_PER_BLOCK = 256
 
 # Per-thread GPU traversal stack depth. Each entry is (UInt32 idx, Float32
 # dist) = 8 bytes in two parallel InlineArrays (per-thread state). Sizes
@@ -31,12 +31,12 @@ alias THREADS_PER_BLOCK = 256
 # best result held so far — same fail-soft as cuBQL's
 # `shrinkingRadiusQuery.h` overflow path.
 # (CPU traversal stack is unrelated; see cpu/traversal/traverse.mojo.)
-alias GPU_TRAVERSAL_STACK = 32
+comptime GPU_TRAVERSAL_STACK = 32
 
 
 # ── GPU Kernel: Closest Point ──
 
-fn _closest_point_kernel(
+def _closest_point_kernel(
     nodes_raw: UnsafePointer[Float32, MutAnyOrigin],
     prim_ids_raw: UnsafePointer[UInt32, MutAnyOrigin],
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
@@ -136,10 +136,10 @@ fn _closest_point_kernel(
 # painfully slow on GPU. cuBQL's bench uses `Candidate cands[10]` exactly,
 # but allowing k up to 32 covers the common range; callers needing more
 # can bump this and recompile.
-alias K_MAX_GPU: Int = 64
+comptime K_MAX_GPU: Int = 64
 
 
-fn _knn_kernel(
+def _knn_kernel(
     nodes_raw: UnsafePointer[Float32, MutAnyOrigin],
     prim_ids_raw: UnsafePointer[UInt32, MutAnyOrigin],
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
@@ -258,7 +258,7 @@ fn _knn_kernel(
 
 
 @always_inline
-fn _emit_knn_results(
+def _emit_knn_results(
     result_ids: UnsafePointer[UInt32, MutAnyOrigin],
     result_dists: UnsafePointer[Float32, MutAnyOrigin],
     result_counts: UnsafePointer[UInt32, MutAnyOrigin],
@@ -282,7 +282,7 @@ fn _emit_knn_results(
 
 # ── GPU Kernel: Range Query ──
 
-fn _range_kernel(
+def _range_kernel(
     nodes_raw: UnsafePointer[Float32, MutAnyOrigin],
     prim_ids_raw: UnsafePointer[UInt32, MutAnyOrigin],
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
@@ -366,7 +366,7 @@ fn _range_kernel(
 
 # ── Host-side query launchers ──
 
-fn closest_point_device(
+def closest_point_device(
     ctx: DeviceContext,
     dbvh: BinaryBVH,
     d_queries: DeviceBuffer[F32],
@@ -381,7 +381,7 @@ fn closest_point_device(
     `d_queries` is a flat `DeviceBuffer[F32]` of `num_queries * VEC3_F32_COUNT`
     floats (the same layout as `BinaryBVH.d_points`)."""
     var blocks = (num_queries + THREADS_PER_BLOCK - 1) // THREADS_PER_BLOCK
-    ctx.enqueue_function[_closest_point_kernel, _closest_point_kernel](
+    ctx.enqueue_function[_closest_point_kernel](
         dbvh.d_nodes, dbvh.d_prim_ids, dbvh.d_points, d_queries,
         d_result_ids, d_result_dists,
         num_queries,
@@ -389,7 +389,7 @@ fn closest_point_device(
     )
 
 
-fn closest_point(
+def closest_point(
     ctx: DeviceContext,
     dbvh: BinaryBVH,
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -424,7 +424,7 @@ fn closest_point(
 
     # Launch kernel
     var blocks = (num_queries + THREADS_PER_BLOCK - 1) // THREADS_PER_BLOCK
-    ctx.enqueue_function[_closest_point_kernel, _closest_point_kernel](
+    ctx.enqueue_function[_closest_point_kernel](
         dbvh.d_nodes, dbvh.d_prim_ids, dbvh.d_points, d_queries,
         d_result_ids, d_result_dists,
         num_queries,
@@ -442,7 +442,7 @@ fn closest_point(
     memcpy(dest=result_dists, src=h_result_dists.unsafe_ptr(), count=num_queries)
 
 
-fn knn_device(
+def knn_device(
     ctx: DeviceContext,
     dbvh: BinaryBVH,
     d_queries: DeviceBuffer[F32],
@@ -457,7 +457,7 @@ fn knn_device(
     counts. `k <= K_MAX_GPU` (compile-time constant in this module)."""
     debug_assert(k <= K_MAX_GPU, "k exceeds compile-time K_MAX_GPU")
     var blocks = (num_queries + THREADS_PER_BLOCK - 1) // THREADS_PER_BLOCK
-    ctx.enqueue_function[_knn_kernel, _knn_kernel](
+    ctx.enqueue_function[_knn_kernel](
         dbvh.d_nodes, dbvh.d_prim_ids, dbvh.d_points, d_queries,
         d_result_ids, d_result_dists, d_result_counts,
         num_queries, k,
@@ -465,7 +465,7 @@ fn knn_device(
     )
 
 
-fn knn(
+def knn(
     ctx: DeviceContext,
     dbvh: BinaryBVH,
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -508,7 +508,7 @@ fn knn(
     var d_result_counts = ctx.enqueue_create_buffer[U32](num_queries)
 
     var blocks = (num_queries + THREADS_PER_BLOCK - 1) // THREADS_PER_BLOCK
-    ctx.enqueue_function[_knn_kernel, _knn_kernel](
+    ctx.enqueue_function[_knn_kernel](
         dbvh.d_nodes, dbvh.d_prim_ids, dbvh.d_points, d_queries,
         d_result_ids, d_result_dists, d_result_counts,
         num_queries, k,
@@ -528,7 +528,7 @@ fn knn(
     memcpy(dest=result_counts, src=h_result_counts.unsafe_ptr(), count=num_queries)
 
 
-fn range_query_device(
+def range_query_device(
     ctx: DeviceContext,
     dbvh: BinaryBVH,
     d_queries: DeviceBuffer[F32],
@@ -543,7 +543,7 @@ fn range_query_device(
     ids, `num_queries` for counts."""
     var sq_radius = radius * radius
     var blocks = (num_queries + THREADS_PER_BLOCK - 1) // THREADS_PER_BLOCK
-    ctx.enqueue_function[_range_kernel, _range_kernel](
+    ctx.enqueue_function[_range_kernel](
         dbvh.d_nodes, dbvh.d_prim_ids, dbvh.d_points, d_queries,
         sq_radius,
         d_result_ids, d_result_counts,
@@ -552,7 +552,7 @@ fn range_query_device(
     )
 
 
-fn range_query(
+def range_query(
     ctx: DeviceContext,
     dbvh: BinaryBVH,
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -591,7 +591,7 @@ fn range_query(
     var d_result_counts = ctx.enqueue_create_buffer[U32](num_queries)
 
     var blocks = (num_queries + THREADS_PER_BLOCK - 1) // THREADS_PER_BLOCK
-    ctx.enqueue_function[_range_kernel, _range_kernel](
+    ctx.enqueue_function[_range_kernel](
         dbvh.d_nodes, dbvh.d_prim_ids, dbvh.d_points, d_queries,
         sq_radius,
         d_result_ids, d_result_counts,

@@ -7,10 +7,10 @@ Compares build times for:
 Uses random point clouds of varying sizes.
 """
 
-from time import perf_counter_ns
-from memory import UnsafePointer, alloc
-from random import rand
-from gpu.host import DeviceContext
+from std.time import perf_counter_ns
+from std.memory import UnsafePointer, alloc
+from std.random import rand
+from std.gpu.host import DeviceContext
 
 from mobql.vec3 import Vec3
 from mobql.cpu.builders.spatial_median import build_spatial_median as cpu_build_spatial_median
@@ -22,10 +22,10 @@ from mobql.builders.lbvh import build_lbvh
 from mobql.builders.spatial_median import build_spatial_median as gpu_build_spatial_median
 
 
-alias F32 = DType.float32
+comptime F32 = DType.float32
 
 
-fn _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
+def _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     """Generate n random 3D points in [0, 100)^3."""
     var raw = alloc[Float32](n * 4)
     rand(raw, n * 4)
@@ -40,7 +40,7 @@ fn _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     return points
 
 
-fn _fmt(ns: UInt) -> String:
+def _fmt(ns: UInt) -> String:
     """Format nanoseconds as human-readable string."""
     if ns < 1000:
         return String(ns) + " ns"
@@ -55,7 +55,7 @@ fn _fmt(ns: UInt) -> String:
         return String(s100 // 100) + "." + String((s100 % 100) // 10) + String(s100 % 10) + " s"
 
 
-fn _speedup(cpu_ns: UInt, gpu_ns: UInt) -> String:
+def _speedup(cpu_ns: UInt, gpu_ns: UInt) -> String:
     if gpu_ns <= 0 or cpu_ns <= 0:
         return "N/A"
     if gpu_ns < cpu_ns:
@@ -68,13 +68,13 @@ fn _speedup(cpu_ns: UInt, gpu_ns: UInt) -> String:
         return "1.0x (tie)"
 
 
-fn _header(title: String):
+def _header(title: String):
     print("\n" + "-" * 64)
     print(title)
     print("-" * 64)
 
 
-fn _row(label: String, ns: UInt):
+def _row(label: String, ns: UInt):
     # Pad label to 36 chars
     var padded = label
     while len(padded) < 36:
@@ -85,7 +85,7 @@ fn _row(label: String, ns: UInt):
 # ── Build-only benchmarks ──
 
 
-fn bench_build_lbvh(
+def bench_build_lbvh(
     ctx: DeviceContext,
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     n: Int,
@@ -108,7 +108,7 @@ fn bench_build_lbvh(
 # ── End-to-end: build + query ──
 
 
-fn bench_e2e_closest_point(
+def bench_e2e_closest_point(
     ctx: DeviceContext,
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     n: Int,
@@ -153,7 +153,7 @@ fn bench_e2e_closest_point(
 # ── Main ──
 
 
-fn main() raises:
+def main() raises:
     var ctx = DeviceContext()
 
     print("=" * 64)

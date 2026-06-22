@@ -7,27 +7,27 @@ independent trials at sizes where the lookback chain is long.
 """
 
 from std.testing import assert_equal, assert_true
-from memory import alloc, memcpy
-from random import rand, seed
-from gpu.host import DeviceContext, DeviceBuffer
+from std.memory import alloc, memcpy
+from std.random import rand, seed
+from std.gpu.host import DeviceContext, DeviceBuffer
 
 from moradix import radix_sort_keys, radix_sort_pairs
 
 
-alias U32 = DType.uint32
-alias U64 = DType.uint64
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
 
-alias _NUM_TRIALS: Int = 5
+comptime _NUM_TRIALS: Int = 5
 
 
-fn _is_sorted_ascending(p: UnsafePointer[UInt64, MutAnyOrigin], n: Int) -> Bool:
+def _is_sorted_ascending(p: UnsafePointer[UInt64, MutAnyOrigin], n: Int) -> Bool:
     for i in range(1, n):
         if p[i - 1] > p[i]:
             return False
     return True
 
 
-fn _stress_keys(ctx: DeviceContext, n: Int, base_seed: Int) raises:
+def _stress_keys(ctx: DeviceContext, n: Int, base_seed: Int) raises:
     """Run `_NUM_TRIALS` random key-only sorts at size `n`."""
     for trial in range(_NUM_TRIALS):
         seed(base_seed + trial * 100)
@@ -66,7 +66,7 @@ fn _stress_keys(ctx: DeviceContext, n: Int, base_seed: Int) raises:
         host.free()
 
 
-fn _stress_pairs(ctx: DeviceContext, n: Int, base_seed: Int) raises:
+def _stress_pairs(ctx: DeviceContext, n: Int, base_seed: Int) raises:
     """Run `_NUM_TRIALS` random key+value sorts at size `n`. Verify
     `host_keys[out_v[i]] == out_k[i]` for all i (k:v consistency)."""
     for trial in range(_NUM_TRIALS):
@@ -132,47 +132,47 @@ fn _stress_pairs(ctx: DeviceContext, n: Int, base_seed: Int) raises:
         host_v.free()
 
 
-fn test_stress_keys_100() raises:
+def test_stress_keys_100() raises:
     var ctx = DeviceContext()
     _stress_keys(ctx, 100, 1000)
 
 
-fn test_stress_keys_10k() raises:
+def test_stress_keys_10k() raises:
     var ctx = DeviceContext()
     _stress_keys(ctx, 10_000, 2000)
 
 
-fn test_stress_keys_1m() raises:
+def test_stress_keys_1m() raises:
     var ctx = DeviceContext()
     _stress_keys(ctx, 1_000_000, 3000)
 
 
-fn test_stress_keys_10m() raises:
+def test_stress_keys_10m() raises:
     var ctx = DeviceContext()
     _stress_keys(ctx, 10_000_000, 4000)
 
 
-fn test_stress_pairs_100() raises:
+def test_stress_pairs_100() raises:
     var ctx = DeviceContext()
     _stress_pairs(ctx, 100, 5000)
 
 
-fn test_stress_pairs_10k() raises:
+def test_stress_pairs_10k() raises:
     var ctx = DeviceContext()
     _stress_pairs(ctx, 10_000, 6000)
 
 
-fn test_stress_pairs_1m() raises:
+def test_stress_pairs_1m() raises:
     var ctx = DeviceContext()
     _stress_pairs(ctx, 1_000_000, 7000)
 
 
-fn test_stress_pairs_10m() raises:
+def test_stress_pairs_10m() raises:
     var ctx = DeviceContext()
     _stress_pairs(ctx, 10_000_000, 8000)
 
 
-fn main() raises:
+def main() raises:
     test_stress_keys_100()
     print("test_stress_keys_100: 5 trials passed")
     test_stress_keys_10k()

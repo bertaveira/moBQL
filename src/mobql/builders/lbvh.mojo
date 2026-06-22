@@ -12,14 +12,14 @@ Pipeline (all work on GPU, only a single UInt32 downloaded per tree iteration):
 9. Wrap device buffers as BinaryBVH (zero-copy)
 """
 
-from gpu.host import DeviceContext, DeviceBuffer, HostBuffer
-from gpu import thread_idx, block_idx, block_dim
-from gpu.sync import barrier
-from gpu.intrinsics import threadfence
-from memory import UnsafePointer, bitcast, memcpy
-from math import inf
-from os.atomic import Atomic
-from collections import InlineArray
+from std.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
+from std.gpu import thread_idx, block_idx, block_dim
+from std.gpu.sync import barrier
+from std.gpu.intrinsics import threadfence
+from std.memory import UnsafePointer, bitcast, memcpy
+from std.math import inf
+from std.atomic import Atomic
+from std.collections import InlineArray
 
 from moradix import radix_sort_pairs
 
@@ -29,24 +29,24 @@ from ..bvh import BVHNode, HostBVH, BinaryBVH, VEC3_F32_COUNT, BVHNODE_F32_COUNT
 from .config import BuildConfig
 
 
-alias F32 = DType.float32
-alias U32 = DType.uint32
-alias U64 = DType.uint64
-alias I32 = DType.int32
-alias BLOCK_SIZE = 256
+comptime F32 = DType.float32
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
+comptime I32 = DType.int32
+comptime BLOCK_SIZE = 256
 
 # BVHNode admin bitfield layout (matches cuBQL/bvh.h): offset:48 | count:16
 # packed into one UInt64. Kept local here so device kernels don't cross-import
 # from bvh.mojo.
-alias _OFFSET_BITS_GPU: UInt64 = 48
-alias _OFFSET_MASK_GPU: UInt64 = (UInt64(1) << _OFFSET_BITS_GPU) - UInt64(1)
+comptime _OFFSET_BITS_GPU: UInt64 = 48
+comptime _OFFSET_MASK_GPU: UInt64 = (UInt64(1) << _OFFSET_BITS_GPU) - UInt64(1)
 
 
 # ── Float ↔ sortable-int encoding for atomic min/max on floats ──
 
 
 @always_inline
-fn _float_to_sortable_int(f: Float32) -> Int32:
+def _float_to_sortable_int(f: Float32) -> Int32:
     """Encode a float32 as int32 that preserves ordering for atomic min/max."""
     var bits = bitcast[I32](f)
     var mask = (bits >> 31) | Int32(-2147483648)  # 0x80000000 as signed
@@ -54,7 +54,7 @@ fn _float_to_sortable_int(f: Float32) -> Int32:
 
 
 @always_inline
-fn _sortable_int_to_float(i: Int32) -> Float32:
+def _sortable_int_to_float(i: Int32) -> Float32:
     """Decode sortable int32 back to float32."""
     var mask = ~(i >> 31) | Int32(-2147483648)  # 0x80000000 as signed
     return bitcast[F32](i ^ mask)
@@ -64,13 +64,13 @@ fn _sortable_int_to_float(i: Int32) -> Float32:
 
 
 @always_inline
-fn _shift_bits(x: UInt64, mask: UInt64, shift: UInt64) -> UInt64:
+def _shift_bits(x: UInt64, mask: UInt64, shift: UInt64) -> UInt64:
     """Move the bits matching `mask` left by `shift` positions."""
     return ((x & mask) << shift) | (x & ~mask)
 
 
 @always_inline
-fn _bit_interleave_21(x: UInt64) -> UInt64:
+def _bit_interleave_21(x: UInt64) -> UInt64:
     """Insert 2 zero bits between every bit of a 21-bit integer, yielding 63 bits.
 
     Port of cuBQL radixBuilder_impl::bitInterleave21 (radix.h).
@@ -89,7 +89,7 @@ fn _bit_interleave_21(x: UInt64) -> UInt64:
 
 
 @always_inline
-fn _clz64(v: UInt64) -> Int:
+def _clz64(v: UInt64) -> Int:
     """Count leading zeros of a 64-bit unsigned integer."""
     if v == UInt64(0):
         return 64
@@ -126,28 +126,28 @@ fn _clz64(v: UInt64) -> Int:
 # [10-15] padding
 
 
-alias BS_LO_X = 0
-alias BS_LO_Y = 1
-alias BS_LO_Z = 2
-alias BS_HI_X = 3
-alias BS_HI_Y = 4
-alias BS_HI_Z = 5
-alias BS_BIAS_X = 6
-alias BS_BIAS_Y = 7
-alias BS_BIAS_Z = 8
-alias BS_SCALE = 9
-alias BUILD_STATE_SIZE = 16
+comptime BS_LO_X = 0
+comptime BS_LO_Y = 1
+comptime BS_LO_Z = 2
+comptime BS_HI_X = 3
+comptime BS_HI_Y = 4
+comptime BS_HI_Z = 5
+comptime BS_BIAS_X = 6
+comptime BS_BIAS_Y = 7
+comptime BS_BIAS_Z = 8
+comptime BS_SCALE = 9
+comptime BUILD_STATE_SIZE = 16
 
 # Morton code config. cuBQL's shipping 3D config uses 10 bits per axis packed
 # into a 64-bit key (numMortonBits<3>::value = 10; see cuBQL/builder/cuda/radix.h).
-alias NUM_MORTON_BITS: Int = 10
-alias MORTON_AXIS_MAX: UInt32 = (UInt32(1) << UInt32(NUM_MORTON_BITS)) - UInt32(1)
+comptime NUM_MORTON_BITS: Int = 10
+comptime MORTON_AXIS_MAX: UInt32 = (UInt32(1) << UInt32(NUM_MORTON_BITS)) - UInt32(1)
 
 
 # ── K1: Clear build state ──
 
 
-fn _clear_build_state_kernel(
+def _clear_build_state_kernel(
     build_state: UnsafePointer[Int32, MutAnyOrigin],
 ):
     """Initialize build state: bounds to INT_MAX/INT_MIN, counters to 0."""
@@ -166,7 +166,7 @@ fn _clear_build_state_kernel(
 # ── K2: Compute centroid bounds via atomic int min/max ──
 
 
-fn _compute_centroid_bounds_kernel(
+def _compute_centroid_bounds_kernel(
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
     build_state: UnsafePointer[Int32, MutAnyOrigin],
     num_prims: Int,
@@ -199,7 +199,7 @@ fn _compute_centroid_bounds_kernel(
 # ── K3: Finish build state (decode bounds, compute quantizer) ──
 
 
-fn _finish_build_state_kernel(
+def _finish_build_state_kernel(
     build_state: UnsafePointer[Int32, MutAnyOrigin],
 ):
     """Single-thread kernel: decode sortable-int bounds and compute quantizer."""
@@ -235,7 +235,7 @@ fn _finish_build_state_kernel(
 # ── K4: Compute Morton codes (reads quantizer from build_state) ──
 
 
-fn _compute_morton_codes_kernel(
+def _compute_morton_codes_kernel(
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
     build_state: UnsafePointer[Int32, MutAnyOrigin],
     morton_out: UnsafePointer[UInt64, MutAnyOrigin],
@@ -283,10 +283,10 @@ fn _compute_morton_codes_kernel(
 #   Unprocessed: [prim_begin, prim_end]
 #   Leaf: [prim_begin, prim_count]  (count > 0, count <= max_leaf_size)
 #   Inner: [left_child_idx, 0]  (count == 0)
-alias TEMP_NODE_STRIDE = 2
+comptime TEMP_NODE_STRIDE = 2
 
 
-fn _init_tree_kernel(
+def _init_tree_kernel(
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     node_count: UnsafePointer[UInt32, MutAnyOrigin],
     parent_ids: UnsafePointer[UInt32, MutAnyOrigin],
@@ -308,7 +308,7 @@ fn _init_tree_kernel(
     node_count[0] = UInt32(2)
 
 
-fn _create_nodes_kernel(
+def _create_nodes_kernel(
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     node_count: UnsafePointer[UInt32, MutAnyOrigin],
     sorted_morton: UnsafePointer[UInt64, MutAnyOrigin],
@@ -376,7 +376,7 @@ fn _create_nodes_kernel(
 
 
 @always_inline
-fn _find_morton_split_gpu(
+def _find_morton_split_gpu(
     codes: UnsafePointer[UInt64, MutAnyOrigin],
     begin: Int,
     end: Int,
@@ -420,7 +420,7 @@ fn _find_morton_split_gpu(
     return (True, lo)
 
 
-fn _zero_buffer_kernel(
+def _zero_buffer_kernel(
     buf: UnsafePointer[UInt32, MutAnyOrigin],
     count: Int,
 ):
@@ -433,7 +433,7 @@ fn _zero_buffer_kernel(
 # ── Final node writing + refit kernels ──
 
 
-fn _write_final_nodes_kernel(
+def _write_final_nodes_kernel(
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     final_nodes: UnsafePointer[Float32, MutAnyOrigin],
     prim_ids: UnsafePointer[UInt32, MutAnyOrigin],
@@ -508,7 +508,7 @@ fn _write_final_nodes_kernel(
         final_nodes[base + 9] = admin_hi
 
 
-fn _refit_run_kernel(
+def _refit_run_kernel(
     final_nodes: UnsafePointer[Float32, MutAnyOrigin],
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     parent_ids: UnsafePointer[UInt32, MutAnyOrigin],
@@ -585,7 +585,7 @@ fn _refit_run_kernel(
 # ── Host API ──
 
 
-fn build_lbvh(
+def build_lbvh(
     ctx: DeviceContext,
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     num_points: Int,
@@ -628,7 +628,7 @@ fn build_lbvh(
     return build_lbvh_device(ctx, d_points^, num_points, config)
 
 
-fn build_lbvh_device(
+def build_lbvh_device(
     ctx: DeviceContext,
     var d_points: DeviceBuffer[F32],
     num_points: Int,
@@ -670,14 +670,14 @@ fn build_lbvh_device(
     var d_parent_ids = ctx.enqueue_create_buffer[U32](max_nodes)
 
     # ── K1: Clear build state ──
-    ctx.enqueue_function[_clear_build_state_kernel, _clear_build_state_kernel](
+    ctx.enqueue_function[_clear_build_state_kernel](
         d_build_state,
         grid_dim=1,
         block_dim=32,
     )
 
     # ── K2: Compute centroid bounds ──
-    ctx.enqueue_function[_compute_centroid_bounds_kernel, _compute_centroid_bounds_kernel](
+    ctx.enqueue_function[_compute_centroid_bounds_kernel](
         d_points,
         d_build_state,
         num_points,
@@ -686,14 +686,14 @@ fn build_lbvh_device(
     )
 
     # ── K3: Finish build state (compute quantizer) ──
-    ctx.enqueue_function[_finish_build_state_kernel, _finish_build_state_kernel](
+    ctx.enqueue_function[_finish_build_state_kernel](
         d_build_state,
         grid_dim=1,
         block_dim=32,
     )
 
     # ── K4: Compute Morton codes ──
-    ctx.enqueue_function[_compute_morton_codes_kernel, _compute_morton_codes_kernel](
+    ctx.enqueue_function[_compute_morton_codes_kernel](
         d_points,
         d_build_state,
         d_morton_a,
@@ -708,7 +708,7 @@ fn build_lbvh_device(
     # NUM_MORTON_BITS=10 per axis × 3 axes = 30 bits; bits 30..63 are zero.
     # `end_bit=30` skips ~half of moradix's LSB passes for free. 8 passes
     # (even count) → sorted result lands in the *_a buffers; *_b are scratch.
-    alias _MORTON_BITS_USED: Int = 3 * NUM_MORTON_BITS  # 30
+    comptime _MORTON_BITS_USED: Int = 3 * NUM_MORTON_BITS  # 30
     var sort_result = radix_sort_pairs[U64, U32](
         ctx, d_morton_a^, d_morton_b^, d_prim_ids_a^, d_prim_ids_b^,
         num_points,
@@ -718,7 +718,7 @@ fn build_lbvh_device(
     var d_prim_ids_sorted = sort_result[1]
 
     # ── K9: Init tree (root node) ──
-    ctx.enqueue_function[_init_tree_kernel, _init_tree_kernel](
+    ctx.enqueue_function[_init_tree_kernel](
         d_temp_nodes,
         d_node_count,
         d_parent_ids,
@@ -737,7 +737,7 @@ fn build_lbvh_device(
         var num_to_process = nodes_alloced - nodes_done
         var create_blocks = (num_to_process + BLOCK_SIZE - 1) // BLOCK_SIZE
 
-        ctx.enqueue_function[_create_nodes_kernel, _create_nodes_kernel](
+        ctx.enqueue_function[_create_nodes_kernel](
             d_temp_nodes,
             d_node_count,
             d_morton_sorted,
@@ -763,7 +763,7 @@ fn build_lbvh_device(
 
     # ── K11: Write final BVH nodes (+ compute leaf bounds) ──
     var final_blocks = (num_nodes + BLOCK_SIZE - 1) // BLOCK_SIZE
-    ctx.enqueue_function[_write_final_nodes_kernel, _write_final_nodes_kernel](
+    ctx.enqueue_function[_write_final_nodes_kernel](
         d_temp_nodes,
         d_final_nodes,
         d_prim_ids_sorted,
@@ -777,14 +777,14 @@ fn build_lbvh_device(
     if num_nodes > 1:
         var d_refit_counters = ctx.enqueue_create_buffer[U32](num_nodes)
         # Zero-initialize refit counters
-        ctx.enqueue_function[_zero_buffer_kernel, _zero_buffer_kernel](
+        ctx.enqueue_function[_zero_buffer_kernel](
             d_refit_counters,
             num_nodes,
             grid_dim=final_blocks,
             block_dim=BLOCK_SIZE,
         )
 
-        ctx.enqueue_function[_refit_run_kernel, _refit_run_kernel](
+        ctx.enqueue_function[_refit_run_kernel](
             d_final_nodes,
             d_temp_nodes,
             d_parent_ids,

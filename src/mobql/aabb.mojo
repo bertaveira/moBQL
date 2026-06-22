@@ -1,10 +1,10 @@
 """AABB3[T] - 3D axis-aligned bounding box."""
 
-from math import inf
+from std.math import inf
 from .vec3 import Vec3
 
 
-fn neg_inf[T: DType]() -> Scalar[T]:
+def neg_inf[T: DType]() -> Scalar[T]:
     """Return negative infinity for the given DType."""
     return -inf[T]()
 
@@ -16,24 +16,24 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
     var hi: Vec3[Self.T]
 
     @always_inline
-    fn __init__(out self):
+    def __init__(out self):
         """Create an empty (inverted) box that grows on first union."""
         self.lo = Vec3[Self.T].splat(inf[Self.T]())
         self.hi = Vec3[Self.T].splat(neg_inf[Self.T]())
 
     @always_inline
-    fn __init__(out self, lo: Vec3[Self.T], hi: Vec3[Self.T]):
+    def __init__(out self, lo: Vec3[Self.T], hi: Vec3[Self.T]):
         self.lo = lo
         self.hi = hi
 
     @staticmethod
     @always_inline
-    fn from_point(p: Vec3[Self.T]) -> AABB3[Self.T]:
+    def from_point(p: Vec3[Self.T]) -> AABB3[Self.T]:
         """Box containing a single point."""
         return AABB3[Self.T](lo=p, hi=p)
 
     @always_inline
-    fn is_empty(self) -> Bool:
+    def is_empty(self) -> Bool:
         """Check if the box is empty (inverted)."""
         return (
             self.lo.x() > self.hi.x()
@@ -42,19 +42,19 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn grow(mut self, other: Self):
+    def grow(mut self, other: Self):
         """Expand to contain another box (union)."""
         self.lo = self.lo.elem_min(other.lo)
         self.hi = self.hi.elem_max(other.hi)
 
     @always_inline
-    fn grow_point(mut self, p: Vec3[Self.T]):
+    def grow_point(mut self, p: Vec3[Self.T]):
         """Expand to contain a point."""
         self.lo = self.lo.elem_min(p)
         self.hi = self.hi.elem_max(p)
 
     @always_inline
-    fn contains(self, p: Vec3[Self.T]) -> Bool:
+    def contains(self, p: Vec3[Self.T]) -> Bool:
         """Check if the box contains a point."""
         return (
             p.x() >= self.lo.x()
@@ -66,7 +66,7 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn overlaps(self, other: Self) -> Bool:
+    def overlaps(self, other: Self) -> Bool:
         """Check if this box overlaps another."""
         return (
             self.lo.x() <= other.hi.x()
@@ -78,17 +78,17 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn center(self) -> Vec3[Self.T]:
+    def center(self) -> Vec3[Self.T]:
         """Center of the box."""
         return (self.lo + self.hi) * Scalar[Self.T](0.5)
 
     @always_inline
-    fn extents(self) -> Vec3[Self.T]:
+    def extents(self) -> Vec3[Self.T]:
         """Size along each axis."""
         return self.hi - self.lo
 
     @always_inline
-    fn surface_area(self) -> Scalar[Self.T]:
+    def surface_area(self) -> Scalar[Self.T]:
         """Surface area of the box (used for SAH cost)."""
         var e = self.extents()
         return Scalar[Self.T](2) * (
@@ -96,7 +96,7 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn longest_axis(self) -> Int:
+    def longest_axis(self) -> Int:
         """Index of the longest axis (0=x, 1=y, 2=z)."""
         var e = self.extents()
         if e.x() >= e.y() and e.x() >= e.z():
@@ -107,7 +107,7 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
             return 2
 
     @always_inline
-    fn sq_distance_to(self, p: Vec3[Self.T]) -> Scalar[Self.T]:
+    def sq_distance_to(self, p: Vec3[Self.T]) -> Scalar[Self.T]:
         """Squared distance from a point to the nearest point on the box.
 
         Returns 0 if the point is inside the box. For float32 (our only
@@ -123,14 +123,14 @@ struct AABB3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         return dx * dx + dy * dy + dz * dz
 
     @always_inline
-    fn f_sqr_distance_rd(self, p: Vec3[Self.T]) -> Scalar[Self.T]:
+    def f_sqr_distance_rd(self, p: Vec3[Self.T]) -> Scalar[Self.T]:
         """cuBQL-named alias for `sq_distance_to`. See that method's docstring
         for why this is bit-identical for float32 (the only supported T today).
         Added to make traversal code readable alongside the cuBQL reference."""
         return self.sq_distance_to(p)
 
-    fn __str__(self) -> String:
+    def __str__(self) -> String:
         return String.write(self)
 
-    fn write_to[W: Writer](self, mut writer: W):
+    def write_to[W: Writer](self, mut writer: W):
         writer.write("AABB3(lo=", self.lo, ", hi=", self.hi, ")")

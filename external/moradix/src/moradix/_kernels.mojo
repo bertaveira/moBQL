@@ -29,24 +29,24 @@ The onesweep agent matches cub's `BlockRadixRankMatchEarlyCounts` —
 match_any + warp-leader atomicAdd + shfl).
 """
 
-from gpu import thread_idx, block_idx, block_dim
-from gpu.sync import barrier
-from gpu.primitives.warp import (
+from std.gpu import thread_idx, block_idx, block_dim
+from std.gpu.sync import barrier
+from std.gpu.primitives.warp import (
     prefix_sum as warp_prefix_sum,
     shuffle_idx as warp_shuffle_idx,
     vote,
 )
-from gpu.intrinsics import threadfence
-from gpu.memory import AddressSpace
-from sys.intrinsics import llvm_intrinsic
-from memory import UnsafePointer, stack_allocation
-from os.atomic import Atomic, Consistency
-from bit import pop_count, count_leading_zeros
-from collections import InlineArray
+from std.gpu.intrinsics import threadfence
+from std.gpu.memory import AddressSpace
+from std.sys.intrinsics import llvm_intrinsic
+from std.memory import UnsafePointer, stack_allocation
+from std.atomic import Atomic, Ordering
+from std.bit import pop_count, count_leading_zeros
+from std.collections import InlineArray
 
 
-alias U32 = DType.uint32
-alias U64 = DType.uint64
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
 
 # Phase 12 — bundled refactor matching cub's onesweep tuning policy for
 # u64 sort on sm_120-class hardware (`tuning_radix_sort.cuh`):
@@ -58,32 +58,32 @@ alias U64 = DType.uint64
 # 2D `s_warp_buf[N_WARPS][R]` (cub's pattern) frees enough shared
 # mem to hold the 256-bucket histograms AND push IPT to 21 (5×). 8 passes
 # of 8 bits replace 16 passes of 4 bits.
-alias BLOCK_SIZE: Int = 256
-alias RADIX_BITS: Int = 8
-alias RADIX_BUCKETS: Int = 1 << RADIX_BITS  # 256
-alias ITEMS_PER_THREAD: Int = 8
-alias TILE_SIZE: Int = BLOCK_SIZE * ITEMS_PER_THREAD
+comptime BLOCK_SIZE: Int = 256
+comptime RADIX_BITS: Int = 8
+comptime RADIX_BUCKETS: Int = 1 << RADIX_BITS  # 256
+comptime ITEMS_PER_THREAD: Int = 8
+comptime TILE_SIZE: Int = BLOCK_SIZE * ITEMS_PER_THREAD
 
-alias SCAN_BLOCK_SIZE: Int = 256
-alias SCAN_WARPS: Int = 8
-alias N_WARPS_PER_BLOCK: Int = BLOCK_SIZE // 32  # 8
+comptime SCAN_BLOCK_SIZE: Int = 256
+comptime SCAN_WARPS: Int = 8
+comptime N_WARPS_PER_BLOCK: Int = BLOCK_SIZE // 32  # 8
 
 # Number of 8-bit radix passes for a 64-bit key.
-alias NUM_PASSES_U64: Int = (64 + RADIX_BITS - 1) // RADIX_BITS
+comptime NUM_PASSES_U64: Int = (64 + RADIX_BITS - 1) // RADIX_BITS
 
 # Decoupled-lookback tile descriptor: status:2 | value:30 packed UInt32.
 # Mirrors cub `single_pass_scan_operators.cuh` (status bits in the high two,
 # 30-bit value).
-alias _DESC_INVALID:   UInt32 = 0
-alias _DESC_PARTIAL:   UInt32 = 1
-alias _DESC_INCLUSIVE: UInt32 = 2
-alias _DESC_VALUE_MASK: UInt32 = (UInt32(1) << UInt32(30)) - UInt32(1)
+comptime _DESC_INVALID:   UInt32 = 0
+comptime _DESC_PARTIAL:   UInt32 = 1
+comptime _DESC_INCLUSIVE: UInt32 = 2
+comptime _DESC_VALUE_MASK: UInt32 = (UInt32(1) << UInt32(30)) - UInt32(1)
 
 
 # ── match_any helpers ──
 
 
-fn _match_any[bits: Int](label: UInt32, in_bounds: Bool) -> UInt32:
+def _match_any[bits: Int](label: UInt32, in_bounds: Bool) -> UInt32:
     """Emulate `__match_any_sync(FULL_MASK, label)` for `bits`-bit labels.
 
     Returns a 32-bit mask of warp lanes whose `label` bit-pattern equals the
@@ -103,8 +103,7 @@ fn _match_any[bits: Int](label: UInt32, in_bounds: Bool) -> UInt32:
     Reference: `cub/util_ptx.cuh::MatchAny<Bits>`.
     """
     var match_mask = vote[U32](in_bounds)
-    @parameter
-    for b in range(bits):
+    comptime for b in range(bits):
         var my_bit_set = (
             ((label >> UInt32(b)) & UInt32(1)) == UInt32(1)
         )
@@ -117,7 +116,7 @@ fn _match_any[bits: Int](label: UInt32, in_bounds: Bool) -> UInt32:
 
 
 @always_inline
-fn _match_any_native(label: UInt32, in_bounds: Bool) -> UInt32:
+def _match_any_native(label: UInt32, in_bounds: Bool) -> UInt32:
     """Single-instruction `__match_any_sync(FULL_MASK, label)` via
     `match.any.sync.b32` (sm_70+). Returns a 32-bit mask of warp lanes
     whose 32-bit `label` bit-pattern equals the caller's, with OOB lanes
@@ -145,7 +144,7 @@ fn _match_any_native(label: UInt32, in_bounds: Bool) -> UInt32:
     return raw & vote[U32](in_bounds)
 
 
-fn _radix_zero_u32_kernel(
+def _radix_zero_u32_kernel(
     buf: UnsafePointer[UInt32, MutAnyOrigin],
     n: Int,
 ):
@@ -158,7 +157,7 @@ fn _radix_zero_u32_kernel(
         buf[idx] = UInt32(0)
 
 
-fn _radix_global_histogram_kernel(
+def _radix_global_histogram_kernel(
     keys: UnsafePointer[UInt64, MutAnyOrigin],
     d_global_hist: UnsafePointer[UInt32, MutAnyOrigin],
     num_elements: Int,
@@ -182,8 +181,7 @@ fn _radix_global_histogram_kernel(
         s_hist[tid] = UInt32(0)
     barrier()
 
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var gid = tile_base + i * BLOCK_SIZE + tid
         if gid < num_elements:
             var key = keys[gid]
@@ -201,7 +199,7 @@ fn _radix_global_histogram_kernel(
         _ = gptr[].fetch_add(s_hist[tid])
 
 
-fn _radix_global_scan_kernel(
+def _radix_global_scan_kernel(
     d_global_hist: UnsafePointer[UInt32, MutAnyOrigin],
 ):
     """In-place exclusive prefix scan over `d_global_hist[R]`. After this
@@ -229,7 +227,7 @@ fn _radix_global_scan_kernel(
 # input once is sufficient.
 
 
-fn _radix_global_histogram_passes_kernel(
+def _radix_global_histogram_passes_kernel(
     keys: UnsafePointer[UInt64, MutAnyOrigin],
     d_global_hist: UnsafePointer[UInt32, MutAnyOrigin],
     num_elements: Int,
@@ -254,22 +252,20 @@ fn _radix_global_histogram_passes_kernel(
 
     # Shared mem sized for max pass count; only the first num_passes * R
     # entries are accessed when num_passes < NUM_PASSES_U64.
-    alias _MAX_BUCKETS: Int = NUM_PASSES_U64 * RADIX_BUCKETS
+    comptime _MAX_BUCKETS: Int = NUM_PASSES_U64 * RADIX_BUCKETS
     var s_hist = stack_allocation[
         _MAX_BUCKETS, Scalar[U32], address_space=AddressSpace.SHARED
     ]()
 
     var active_buckets = num_passes * RADIX_BUCKETS
 
-    @parameter
-    for i in range((_MAX_BUCKETS + BLOCK_SIZE - 1) // BLOCK_SIZE):
+    comptime for i in range((_MAX_BUCKETS + BLOCK_SIZE - 1) // BLOCK_SIZE):
         var idx = tid + i * BLOCK_SIZE
         if idx < active_buckets:
             s_hist[idx] = UInt32(0)
     barrier()
 
-    @parameter
-    for it in range(ITEMS_PER_THREAD):
+    comptime for it in range(ITEMS_PER_THREAD):
         var gid = tile_base + it * BLOCK_SIZE + tid
         if gid < num_elements:
             var key = keys[gid]
@@ -284,15 +280,14 @@ fn _radix_global_histogram_passes_kernel(
                 _ = sptr.bitcast[Atomic[U32]]()[].fetch_add(UInt32(1))
     barrier()
 
-    @parameter
-    for i in range((_MAX_BUCKETS + BLOCK_SIZE - 1) // BLOCK_SIZE):
+    comptime for i in range((_MAX_BUCKETS + BLOCK_SIZE - 1) // BLOCK_SIZE):
         var idx = tid + i * BLOCK_SIZE
         if idx < active_buckets and s_hist[idx] != UInt32(0):
             var gptr = (d_global_hist + idx).bitcast[Atomic[U32]]()
             _ = gptr[].fetch_add(s_hist[idx])
 
 
-fn _radix_global_scan_passes_kernel(
+def _radix_global_scan_passes_kernel(
     d_global_hist: UnsafePointer[UInt32, MutAnyOrigin],
 ):
     """In-place exclusive scan within each pass-row of `d_global_hist`.
@@ -313,7 +308,7 @@ fn _radix_global_scan_passes_kernel(
 
 
 @always_inline
-fn _onesweep_lookback_serial(
+def _onesweep_lookback_serial(
     d_descriptors: UnsafePointer[UInt32, MutAnyOrigin],
     bid: Int,
     digit: Int,
@@ -326,7 +321,7 @@ fn _onesweep_lookback_serial(
     var look = bid - 1
     while look >= 0:
         var dptr = d_descriptors + look * RADIX_BUCKETS + digit
-        var desc = Atomic[U32].load[ordering=Consistency.ACQUIRE](dptr)
+        var desc = Atomic[U32].load[ordering=Ordering.ACQUIRE](dptr)
         var status = desc >> UInt32(30)
         var value = desc & _DESC_VALUE_MASK
         if status == _DESC_INCLUSIVE:
@@ -368,7 +363,7 @@ fn _onesweep_lookback_serial(
 # ── Onesweep keys-only kernel (Phase 12, cub-style integrated rank+counts) ──
 
 
-fn _radix_onesweep_keys_kernel(
+def _radix_onesweep_keys_kernel(
     keys_in: UnsafePointer[UInt64, MutAnyOrigin],
     keys_out: UnsafePointer[UInt64, MutAnyOrigin],
     d_global_hist: UnsafePointer[UInt32, MutAnyOrigin],
@@ -466,8 +461,7 @@ fn _radix_onesweep_keys_kernel(
 
     # Zero per-warp histogram rows: 8 warps × 256 bins = 2048 slots. Each
     # thread zeros its column of the table.
-    @parameter
-    for w in range(N_WARPS_PER_BLOCK):
+    comptime for w in range(N_WARPS_PER_BLOCK):
         s_warp_buf[w * RADIX_BUCKETS + bin] = UInt32(0)
     barrier()
 
@@ -476,8 +470,7 @@ fn _radix_onesweep_keys_kernel(
     var local_in_bounds = InlineArray[Bool, ITEMS_PER_THREAD](fill=False)
 
     # Phase A: warp-strided load.
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var gid = warp_tile_base + i * 32 + lane
         var in_bounds = gid < num_elements
         var key = UInt64(0)
@@ -492,8 +485,7 @@ fn _radix_onesweep_keys_kernel(
         local_in_bounds[i] = in_bounds
 
     # Phase B: ComputeHistogramsWarp — per-warp digit histograms.
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         if local_in_bounds[i]:
             var d = Int(local_digits[i])
             var hist_ptr = (
@@ -506,15 +498,14 @@ fn _radix_onesweep_keys_kernel(
     # read histograms, write per-warp exclusive prefix offsets. cub does
     # this same in-place trick via the warp_offsets/warp_histograms union.
     var bins_count = UInt32(0)
-    @parameter
-    for w in range(N_WARPS_PER_BLOCK):
+    comptime for w in range(N_WARPS_PER_BLOCK):
         var c = s_warp_buf[w * RADIX_BUCKETS + bin]
         s_warp_buf[w * RADIX_BUCKETS + bin] = bins_count
         bins_count += c
 
     # Phase D: publish PARTIAL.
     var packed_partial = (_DESC_PARTIAL << UInt32(30)) | bins_count
-    Atomic[U32].store[ordering=Consistency.RELEASE](
+    Atomic[U32].store[ordering=Ordering.RELEASE](
         d_descriptors + bid * RADIX_BUCKETS + bin, packed_partial
     )
 
@@ -527,8 +518,7 @@ fn _radix_onesweep_keys_kernel(
     barrier()
     if tid == 0:
         var cum = UInt32(0)
-        @parameter
-        for w in range(N_WARPS_PER_BLOCK):
+        comptime for w in range(N_WARPS_PER_BLOCK):
             var t = s_warp_totals[w]
             s_warp_totals[w] = cum
             cum += t
@@ -540,8 +530,7 @@ fn _radix_onesweep_keys_kernel(
 
     # Phase F: ComputeOffsetsWarpDownsweep — fold the digit's block-rank-
     # space start into every warp's offset for that digit.
-    @parameter
-    for w in range(N_WARPS_PER_BLOCK):
+    comptime for w in range(N_WARPS_PER_BLOCK):
         s_warp_buf[w * RADIX_BUCKETS + bin] += exclusive_digit_prefix
     barrier()
 
@@ -550,8 +539,7 @@ fn _radix_onesweep_keys_kernel(
     # the pre-add value is broadcast to peers and combined with each
     # peer's within-group rank.
     var local_ranks = InlineArray[UInt32, ITEMS_PER_THREAD](fill=UInt32(0))
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var d = Int(local_digits[i])
         var in_bounds = local_in_bounds[i]
         var peer_mask = _match_any_native(UInt32(d), in_bounds)
@@ -579,8 +567,7 @@ fn _radix_onesweep_keys_kernel(
     barrier()
 
     # Phase H: scatter to s_keys_out at block-rank.
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         if local_in_bounds[i]:
             s_keys_out[Int(local_ranks[i])] = local_keys[i]
 
@@ -593,7 +580,7 @@ fn _radix_onesweep_keys_kernel(
     var packed_inclusive = (
         (_DESC_INCLUSIVE << UInt32(30)) | (prefix_lookback + bins_count)
     )
-    Atomic[U32].store[ordering=Consistency.RELEASE](
+    Atomic[U32].store[ordering=Ordering.RELEASE](
         d_descriptors + bid * RADIX_BUCKETS + bin, packed_inclusive
     )
     s_global_off[bin] = (
@@ -608,8 +595,7 @@ fn _radix_onesweep_keys_kernel(
     elif tile_n < 0:
         tile_n = 0
 
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var rank = i * BLOCK_SIZE + tid
         if rank < tile_n:
             var k = s_keys_out[rank]
@@ -623,7 +609,7 @@ fn _radix_onesweep_keys_kernel(
 # ── Onesweep keys+u32-values kernel (Phase 12) ──
 
 
-fn _radix_onesweep_pairs_u32_kernel(
+def _radix_onesweep_pairs_u32_kernel(
     keys_in: UnsafePointer[UInt64, MutAnyOrigin],
     keys_out: UnsafePointer[UInt64, MutAnyOrigin],
     vals_in: UnsafePointer[UInt32, MutAnyOrigin],
@@ -680,8 +666,7 @@ fn _radix_onesweep_pairs_u32_kernel(
     var bin = tid
     s_global_off[bin] = d_global_hist[bin]
 
-    @parameter
-    for w in range(N_WARPS_PER_BLOCK):
+    comptime for w in range(N_WARPS_PER_BLOCK):
         s_warp_buf[w * RADIX_BUCKETS + bin] = UInt32(0)
     barrier()
 
@@ -690,8 +675,7 @@ fn _radix_onesweep_pairs_u32_kernel(
     var local_digits = InlineArray[UInt32, ITEMS_PER_THREAD](fill=UInt32(0))
     var local_in_bounds = InlineArray[Bool, ITEMS_PER_THREAD](fill=False)
 
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var gid = warp_tile_base + i * 32 + lane
         var in_bounds = gid < num_elements
         var key = UInt64(0)
@@ -708,8 +692,7 @@ fn _radix_onesweep_pairs_u32_kernel(
         local_digits[i] = UInt32(digit)
         local_in_bounds[i] = in_bounds
 
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         if local_in_bounds[i]:
             var d = Int(local_digits[i])
             var hist_ptr = (
@@ -719,14 +702,13 @@ fn _radix_onesweep_pairs_u32_kernel(
     barrier()
 
     var bins_count = UInt32(0)
-    @parameter
-    for w in range(N_WARPS_PER_BLOCK):
+    comptime for w in range(N_WARPS_PER_BLOCK):
         var c = s_warp_buf[w * RADIX_BUCKETS + bin]
         s_warp_buf[w * RADIX_BUCKETS + bin] = bins_count
         bins_count += c
 
     var packed_partial = (_DESC_PARTIAL << UInt32(30)) | bins_count
-    Atomic[U32].store[ordering=Consistency.RELEASE](
+    Atomic[U32].store[ordering=Ordering.RELEASE](
         d_descriptors + bid * RADIX_BUCKETS + bin, packed_partial
     )
 
@@ -736,8 +718,7 @@ fn _radix_onesweep_pairs_u32_kernel(
     barrier()
     if tid == 0:
         var cum = UInt32(0)
-        @parameter
-        for w in range(N_WARPS_PER_BLOCK):
+        comptime for w in range(N_WARPS_PER_BLOCK):
             var t = s_warp_totals[w]
             s_warp_totals[w] = cum
             cum += t
@@ -747,14 +728,12 @@ fn _radix_onesweep_pairs_u32_kernel(
     )
     s_block_digit_prefix[bin] = exclusive_digit_prefix
 
-    @parameter
-    for w in range(N_WARPS_PER_BLOCK):
+    comptime for w in range(N_WARPS_PER_BLOCK):
         s_warp_buf[w * RADIX_BUCKETS + bin] += exclusive_digit_prefix
     barrier()
 
     var local_ranks = InlineArray[UInt32, ITEMS_PER_THREAD](fill=UInt32(0))
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var d = Int(local_digits[i])
         var in_bounds = local_in_bounds[i]
         var peer_mask = _match_any_native(UInt32(d), in_bounds)
@@ -777,8 +756,7 @@ fn _radix_onesweep_pairs_u32_kernel(
             local_ranks[i] = warp_offset_pre + popc - UInt32(1)
     barrier()
 
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         if local_in_bounds[i]:
             var r = Int(local_ranks[i])
             s_keys_out[r] = local_keys[i]
@@ -790,7 +768,7 @@ fn _radix_onesweep_pairs_u32_kernel(
     var packed_inclusive = (
         (_DESC_INCLUSIVE << UInt32(30)) | (prefix_lookback + bins_count)
     )
-    Atomic[U32].store[ordering=Consistency.RELEASE](
+    Atomic[U32].store[ordering=Ordering.RELEASE](
         d_descriptors + bid * RADIX_BUCKETS + bin, packed_inclusive
     )
     s_global_off[bin] = (
@@ -804,8 +782,7 @@ fn _radix_onesweep_pairs_u32_kernel(
     elif tile_n < 0:
         tile_n = 0
 
-    @parameter
-    for i in range(ITEMS_PER_THREAD):
+    comptime for i in range(ITEMS_PER_THREAD):
         var rank = i * BLOCK_SIZE + tid
         if rank < tile_n:
             var k = s_keys_out[rank]

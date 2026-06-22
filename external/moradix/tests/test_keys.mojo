@@ -1,24 +1,24 @@
 """Correctness tests for `radix_sort_keys[DType.uint64]`."""
 
-from testing import assert_equal, assert_true
-from memory import alloc, memcpy
-from random import rand, seed
-from gpu.host import DeviceContext, DeviceBuffer
+from std.testing import assert_equal, assert_true
+from std.memory import alloc, memcpy
+from std.random import rand, seed
+from std.gpu.host import DeviceContext, DeviceBuffer
 
 from moradix import radix_sort_keys
 
 
-alias U64 = DType.uint64
+comptime U64 = DType.uint64
 
 
-fn _is_sorted_ascending(p: UnsafePointer[UInt64, MutAnyOrigin], n: Int) -> Bool:
+def _is_sorted_ascending(p: UnsafePointer[UInt64, MutAnyOrigin], n: Int) -> Bool:
     for i in range(1, n):
         if p[i - 1] > p[i]:
             return False
     return True
 
 
-fn _upload(ctx: DeviceContext, host: UnsafePointer[UInt64, MutAnyOrigin], n: Int) raises -> DeviceBuffer[U64]:
+def _upload(ctx: DeviceContext, host: UnsafePointer[UInt64, MutAnyOrigin], n: Int) raises -> DeviceBuffer[U64]:
     """Allocate a device buffer of n u64s and copy from host."""
     var d = ctx.enqueue_create_buffer[U64](n)
     var h = ctx.enqueue_create_host_buffer[U64](n)
@@ -27,14 +27,14 @@ fn _upload(ctx: DeviceContext, host: UnsafePointer[UInt64, MutAnyOrigin], n: Int
     return d^
 
 
-fn _download(ctx: DeviceContext, d: DeviceBuffer[U64], n: Int, host: UnsafePointer[UInt64, MutAnyOrigin]) raises:
+def _download(ctx: DeviceContext, d: DeviceBuffer[U64], n: Int, host: UnsafePointer[UInt64, MutAnyOrigin]) raises:
     var h = ctx.enqueue_create_host_buffer[U64](n)
     ctx.enqueue_copy(h, d)
     ctx.synchronize()
     memcpy(dest=host, src=h.unsafe_ptr(), count=n)
 
 
-fn test_sort_already_sorted() raises:
+def test_sort_already_sorted() raises:
     """Identity test: already-ascending input stays ascending."""
     var ctx = DeviceContext()
     var n = 1000
@@ -58,7 +58,7 @@ fn test_sort_already_sorted() raises:
     host.free()
 
 
-fn test_sort_reversed() raises:
+def test_sort_reversed() raises:
     """Worst-case reversed input."""
     var ctx = DeviceContext()
     var n = 1000
@@ -82,7 +82,7 @@ fn test_sort_reversed() raises:
     host.free()
 
 
-fn test_sort_random_small() raises:
+def test_sort_random_small() raises:
     """100 random u64 keys."""
     var ctx = DeviceContext()
     var n = 100
@@ -123,7 +123,7 @@ fn test_sort_random_small() raises:
     host.free()
 
 
-fn test_sort_random_10k() raises:
+def test_sort_random_10k() raises:
     """10K random u64 keys — verifies multi-block scatter + scan."""
     var ctx = DeviceContext()
     var n = 10_000
@@ -150,7 +150,7 @@ fn test_sort_random_10k() raises:
     host.free()
 
 
-fn test_sort_with_duplicates() raises:
+def test_sort_with_duplicates() raises:
     """Many duplicate keys — exercises stability of radix passes."""
     var ctx = DeviceContext()
     var n = 1024
@@ -175,7 +175,7 @@ fn test_sort_with_duplicates() raises:
     host.free()
 
 
-fn main() raises:
+def main() raises:
     test_sort_already_sorted()
     test_sort_reversed()
     test_sort_random_small()

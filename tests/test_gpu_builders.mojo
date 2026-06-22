@@ -1,8 +1,8 @@
 """Tests for GPU builders - validates GPU-built BVH produces correct query results."""
 
-from testing import assert_true, assert_equal
-from memory import UnsafePointer, alloc
-from gpu.host import DeviceContext
+from std.testing import assert_true, assert_equal
+from std.memory import UnsafePointer, alloc
+from std.gpu.host import DeviceContext
 
 from mobql.vec3 import Vec3
 from mobql.builders.config import BuildConfig
@@ -11,10 +11,10 @@ from mobql.builders.spatial_median import build_spatial_median
 from mobql.queries.kernels import closest_point, knn, range_query
 
 
-alias F32 = DType.float32
+comptime F32 = DType.float32
 
 
-fn _brute_force_closest(
+def _brute_force_closest(
     points: UnsafePointer[Vec3[F32], MutAnyOrigin], n: Int, query: Vec3[F32],
 ) -> Int:
     var best = 0
@@ -27,7 +27,7 @@ fn _brute_force_closest(
     return best
 
 
-fn test_gpu_build_lbvh_closest_point() raises:
+def test_gpu_build_lbvh_closest_point() raises:
     """GPU-built BVH produces correct closest-point results."""
     var ctx = DeviceContext()
     var num = 50
@@ -61,7 +61,7 @@ fn test_gpu_build_lbvh_closest_point() raises:
     points.free()
 
 
-fn test_gpu_build_lbvh_exact() raises:
+def test_gpu_build_lbvh_exact() raises:
     """Query exactly on a cloud point returns distance 0."""
     var ctx = DeviceContext()
     var num = 10
@@ -88,7 +88,7 @@ fn test_gpu_build_lbvh_exact() raises:
     points.free()
 
 
-fn test_gpu_build_lbvh_knn() raises:
+def test_gpu_build_lbvh_knn() raises:
     """GPU-built BVH kNN finds correct neighbors."""
     var ctx = DeviceContext()
     var num = 20
@@ -122,7 +122,7 @@ fn test_gpu_build_lbvh_knn() raises:
     points.free()
 
 
-fn test_gpu_build_lbvh_range() raises:
+def test_gpu_build_lbvh_range() raises:
     """GPU-built BVH range query finds correct points."""
     var ctx = DeviceContext()
     var num = 10
@@ -161,7 +161,7 @@ fn test_gpu_build_lbvh_range() raises:
     points.free()
 
 
-fn test_gpu_build_lbvh_single_point() raises:
+def test_gpu_build_lbvh_single_point() raises:
     """GPU builder handles single-point cloud."""
     var ctx = DeviceContext()
     var points = alloc[Vec3[F32]](1)
@@ -185,7 +185,7 @@ fn test_gpu_build_lbvh_single_point() raises:
     points.free()
 
 
-fn test_gpu_build_lbvh_batch() raises:
+def test_gpu_build_lbvh_batch() raises:
     """GPU builder handles batch queries correctly."""
     var ctx = DeviceContext()
     var num = 100
@@ -215,7 +215,7 @@ fn test_gpu_build_lbvh_batch() raises:
     points.free()
 
 
-fn test_gpu_build_lbvh_leaf_size() raises:
+def test_gpu_build_lbvh_leaf_size() raises:
     """GPU builder respects max_leaf_size config."""
     var ctx = DeviceContext()
     var num = 20
@@ -243,13 +243,13 @@ fn test_gpu_build_lbvh_leaf_size() raises:
     points.free()
 
 
-fn _lcg_next(mut state: UInt32) -> Float32:
+def _lcg_next(mut state: UInt32) -> Float32:
     """Simple LCG pseudo-random number generator returning [0, 1)."""
     state = state * 1664525 + 1013904223
     return Float32(state >> 8) / Float32(1 << 24)
 
 
-fn test_gpu_build_lbvh_large_scale() raises:
+def test_gpu_build_lbvh_large_scale() raises:
     """Large-scale correctness test: 10K points with pseudo-random 3D distribution."""
     var ctx = DeviceContext()
     var num = 10000
@@ -297,7 +297,7 @@ fn test_gpu_build_lbvh_large_scale() raises:
 # ── GPU spatial-median builder tests (port of cuBQL/builder/cuda/sm_builder.h) ──
 
 
-fn test_gpu_build_sm_closest_point() raises:
+def test_gpu_build_sm_closest_point() raises:
     """GPU spatial-median-built BVH produces correct closest-point results."""
     var ctx = DeviceContext()
     var num = 50
@@ -331,7 +331,7 @@ fn test_gpu_build_sm_closest_point() raises:
     points.free()
 
 
-fn test_gpu_build_sm_exact() raises:
+def test_gpu_build_sm_exact() raises:
     """Query exactly on a cloud point returns distance 0."""
     var ctx = DeviceContext()
     var num = 10
@@ -358,7 +358,7 @@ fn test_gpu_build_sm_exact() raises:
     points.free()
 
 
-fn test_gpu_build_sm_knn() raises:
+def test_gpu_build_sm_knn() raises:
     """GPU spatial-median-built BVH kNN finds correct neighbors."""
     var ctx = DeviceContext()
     var num = 20
@@ -392,7 +392,7 @@ fn test_gpu_build_sm_knn() raises:
     points.free()
 
 
-fn test_gpu_build_sm_range() raises:
+def test_gpu_build_sm_range() raises:
     """GPU spatial-median-built BVH range query finds correct points."""
     var ctx = DeviceContext()
     var num = 10
@@ -431,7 +431,7 @@ fn test_gpu_build_sm_range() raises:
     points.free()
 
 
-fn test_gpu_build_sm_single_point() raises:
+def test_gpu_build_sm_single_point() raises:
     """GPU spatial-median builder handles single-point cloud."""
     var ctx = DeviceContext()
     var points = alloc[Vec3[F32]](1)
@@ -455,7 +455,7 @@ fn test_gpu_build_sm_single_point() raises:
     points.free()
 
 
-fn test_gpu_build_sm_batch() raises:
+def test_gpu_build_sm_batch() raises:
     """GPU spatial-median builder handles batch queries correctly."""
     var ctx = DeviceContext()
     var num = 100
@@ -487,7 +487,7 @@ fn test_gpu_build_sm_batch() raises:
     points.free()
 
 
-fn test_gpu_build_sm_leaf_size() raises:
+def test_gpu_build_sm_leaf_size() raises:
     """GPU spatial-median builder respects max_leaf_size config."""
     var ctx = DeviceContext()
     var num = 20
@@ -516,7 +516,7 @@ fn test_gpu_build_sm_leaf_size() raises:
     points.free()
 
 
-fn test_gpu_build_sm_large_scale() raises:
+def test_gpu_build_sm_large_scale() raises:
     """Large-scale correctness: 10K pseudo-random 3D points via spatial median."""
     var ctx = DeviceContext()
     var num = 10000
@@ -560,7 +560,7 @@ fn test_gpu_build_sm_large_scale() raises:
     points.free()
 
 
-fn main() raises:
+def main() raises:
     test_gpu_build_lbvh_closest_point()
     test_gpu_build_lbvh_exact()
     test_gpu_build_lbvh_knn()

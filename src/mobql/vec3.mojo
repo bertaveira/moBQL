@@ -1,6 +1,6 @@
 """Vec3[T] - 3D geometric vector backed by SIMD[T, 4] for alignment."""
 
-from math import sqrt
+from std.math import sqrt
 
 
 struct Vec3[T: DType](TrivialRegisterPassable, Copyable, Writable):
@@ -12,65 +12,65 @@ struct Vec3[T: DType](TrivialRegisterPassable, Copyable, Writable):
     var data: SIMD[Self.T, 4]
 
     @always_inline
-    fn __init__(out self):
+    def __init__(out self):
         self.data = SIMD[Self.T, 4](0)
 
     @always_inline
-    fn __init__(out self, x: Scalar[Self.T], y: Scalar[Self.T], z: Scalar[Self.T]):
+    def __init__(out self, x: Scalar[Self.T], y: Scalar[Self.T], z: Scalar[Self.T]):
         self.data = SIMD[Self.T, 4](x, y, z, 0)
 
     @always_inline
-    fn __init__(out self, data: SIMD[Self.T, 4]):
+    def __init__(out self, data: SIMD[Self.T, 4]):
         self.data = data
         self.data[3] = 0
 
     @staticmethod
     @always_inline
-    fn splat(v: Scalar[Self.T]) -> Vec3[Self.T]:
+    def splat(v: Scalar[Self.T]) -> Vec3[Self.T]:
         return Vec3[Self.T](v, v, v)
 
     @always_inline
-    fn x(self) -> Scalar[Self.T]:
+    def x(self) -> Scalar[Self.T]:
         return self.data[0]
 
     @always_inline
-    fn y(self) -> Scalar[Self.T]:
+    def y(self) -> Scalar[Self.T]:
         return self.data[1]
 
     @always_inline
-    fn z(self) -> Scalar[Self.T]:
+    def z(self) -> Scalar[Self.T]:
         return self.data[2]
 
     @always_inline
-    fn __getitem__(self, idx: Int) -> Scalar[Self.T]:
+    def __getitem__(self, idx: Int) -> Scalar[Self.T]:
         return self.data[idx]
 
     @always_inline
-    fn __add__(self, other: Self) -> Self:
+    def __add__(self, other: Self) -> Self:
         var r = Self()
         r.data = self.data + other.data
         return r
 
     @always_inline
-    fn __sub__(self, other: Self) -> Self:
+    def __sub__(self, other: Self) -> Self:
         var r = Self()
         r.data = self.data - other.data
         return r
 
     @always_inline
-    fn __mul__(self, s: Scalar[Self.T]) -> Self:
+    def __mul__(self, s: Scalar[Self.T]) -> Self:
         var r = Self()
         r.data = self.data * s
         return r
 
     @always_inline
-    fn __neg__(self) -> Self:
+    def __neg__(self) -> Self:
         var r = Self()
         r.data = -self.data
         return r
 
     @always_inline
-    fn __eq__(self, other: Self) -> Bool:
+    def __eq__(self, other: Self) -> Bool:
         return (
             self.data[0] == other.data[0]
             and self.data[1] == other.data[1]
@@ -78,16 +78,16 @@ struct Vec3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn __ne__(self, other: Self) -> Bool:
+    def __ne__(self, other: Self) -> Bool:
         return not (self == other)
 
     @always_inline
-    fn dot(self, other: Self) -> Scalar[Self.T]:
+    def dot(self, other: Self) -> Scalar[Self.T]:
         var prod = self.data * other.data
         return prod[0] + prod[1] + prod[2]
 
     @always_inline
-    fn cross(self, other: Self) -> Self:
+    def cross(self, other: Self) -> Self:
         return Self(
             self.y() * other.z() - self.z() * other.y(),
             self.z() * other.x() - self.x() * other.z(),
@@ -95,15 +95,15 @@ struct Vec3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn length_squared(self) -> Scalar[Self.T]:
+    def length_squared(self) -> Scalar[Self.T]:
         return self.dot(self)
 
     @always_inline
-    fn length(self) -> Scalar[Self.T]:
+    def length(self) -> Scalar[Self.T]:
         return sqrt(self.length_squared())
 
     @always_inline
-    fn elem_min(self, other: Self) -> Self:
+    def elem_min(self, other: Self) -> Self:
         """Element-wise minimum."""
         return Self(
             min(self.x(), other.x()),
@@ -112,7 +112,7 @@ struct Vec3[T: DType](TrivialRegisterPassable, Copyable, Writable):
         )
 
     @always_inline
-    fn elem_max(self, other: Self) -> Self:
+    def elem_max(self, other: Self) -> Self:
         """Element-wise maximum."""
         return Self(
             max(self.x(), other.x()),
@@ -120,10 +120,10 @@ struct Vec3[T: DType](TrivialRegisterPassable, Copyable, Writable):
             max(self.z(), other.z()),
         )
 
-    fn __str__(self) -> String:
+    def __str__(self) -> String:
         return String.write(self)
 
-    fn write_to[W: Writer](self, mut writer: W):
+    def write_to[W: Writer](self, mut writer: W):
         writer.write(
             "Vec3(",
             self.x(),

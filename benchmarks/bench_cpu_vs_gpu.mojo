@@ -4,11 +4,11 @@ Compares closest-point, kNN, and range queries across varying point cloud
 and query batch sizes. Reports throughput in queries/second.
 """
 
-from time import perf_counter_ns
-from memory import UnsafePointer, alloc
-from random import rand
-from math import sqrt
-from gpu.host import DeviceContext
+from std.time import perf_counter_ns
+from std.memory import UnsafePointer, alloc
+from std.random import rand
+from std.math import sqrt
+from std.gpu.host import DeviceContext
 
 from mobql.vec3 import Vec3
 from mobql.cpu.bvh import BinaryBVH
@@ -22,10 +22,10 @@ from mobql.bvh import BinaryBVH as GpuBVH
 from mobql.queries.kernels import closest_point, knn, range_query
 
 
-alias F32 = DType.float32
+comptime F32 = DType.float32
 
 
-fn _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
+def _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     """Generate n random 3D points in [0, 100)^3."""
     var raw = alloc[Float32](n * 4)
     rand(raw, n * 4)
@@ -40,12 +40,12 @@ fn _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     return points
 
 
-fn _make_random_queries(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
+def _make_random_queries(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     """Generate n random query points in [0, 100)^3."""
     return _make_random_points(n)
 
 
-fn _format_time(ns: UInt) -> String:
+def _format_time(ns: UInt) -> String:
     """Format nanoseconds as human-readable string."""
     if ns < 1000:
         return String(ns) + " ns"
@@ -59,7 +59,7 @@ fn _format_time(ns: UInt) -> String:
         ) + " s"
 
 
-fn _print_row(label: String, time_ns: UInt, num_queries: Int):
+def _print_row(label: String, time_ns: UInt, num_queries: Int):
     var qps: UInt = 0
     if time_ns > 0:
         qps = UInt(num_queries) * 1_000_000_000 // time_ns
@@ -70,7 +70,7 @@ fn _print_row(label: String, time_ns: UInt, num_queries: Int):
 
 # ── Build Benchmark ──
 
-fn bench_build(
+def bench_build(
     points: UnsafePointer[Vec3[F32], MutAnyOrigin], num_points: Int
 ) raises:
     """Benchmark BVH build times for both builders."""
@@ -89,7 +89,7 @@ fn bench_build(
 
 # ── Closest Point ──
 
-fn bench_closest_cpu(
+def bench_closest_cpu(
     bvh: BinaryBVH[F32],
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -103,7 +103,7 @@ fn bench_closest_cpu(
     return t1 - t0
 
 
-fn bench_closest_gpu(
+def bench_closest_gpu(
     ctx: DeviceContext,
     dbvh: GpuBVH,
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -123,7 +123,7 @@ fn bench_closest_gpu(
 
 # ── kNN ──
 
-fn bench_knn_cpu(
+def bench_knn_cpu(
     bvh: BinaryBVH[F32],
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -138,7 +138,7 @@ fn bench_knn_cpu(
     return t1 - t0
 
 
-fn bench_knn_gpu(
+def bench_knn_gpu(
     ctx: DeviceContext,
     dbvh: GpuBVH,
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -162,7 +162,7 @@ fn bench_knn_gpu(
 
 # ── Range Query ──
 
-fn bench_range_cpu(
+def bench_range_cpu(
     bvh: BinaryBVH[F32],
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -177,7 +177,7 @@ fn bench_range_cpu(
     return t1 - t0
 
 
-fn bench_range_gpu(
+def bench_range_gpu(
     ctx: DeviceContext,
     dbvh: GpuBVH,
     queries: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -199,7 +199,7 @@ fn bench_range_gpu(
 
 # ── Main ──
 
-fn main() raises:
+def main() raises:
     var ctx = DeviceContext()
 
     print("=" * 60)

@@ -1,9 +1,9 @@
 """Tests for GPU queries - validates GPU results against CPU brute force."""
 
-from testing import assert_true, assert_equal
-from memory import UnsafePointer, alloc
-from math import sqrt
-from gpu.host import DeviceContext
+from std.testing import assert_true, assert_equal
+from std.memory import UnsafePointer, alloc
+from std.math import sqrt
+from std.gpu.host import DeviceContext
 
 from mobql.vec3 import Vec3
 from mobql.cpu.bvh import BinaryBVH
@@ -13,17 +13,17 @@ from mobql.bvh import BinaryBVH as GpuBVH
 from mobql.queries.kernels import closest_point, knn, range_query
 
 
-alias F32 = DType.float32
+comptime F32 = DType.float32
 
 
-fn _make_grid_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
+def _make_grid_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     var points = alloc[Vec3[F32]](n)
     for i in range(n):
         points[i] = Vec3[F32](Float32(i), 0.0, 0.0)
     return points
 
 
-fn _brute_force_closest(
+def _brute_force_closest(
     points: UnsafePointer[Vec3[F32], MutAnyOrigin], n: Int, query: Vec3[F32],
 ) -> Int:
     var best = 0
@@ -36,7 +36,7 @@ fn _brute_force_closest(
     return best
 
 
-fn test_gpu_closest_point() raises:
+def test_gpu_closest_point() raises:
     """GPU closest point matches CPU brute force."""
     var ctx = DeviceContext()
     var num = 50
@@ -72,7 +72,7 @@ fn test_gpu_closest_point() raises:
     points.free()
 
 
-fn test_gpu_closest_point_exact() raises:
+def test_gpu_closest_point_exact() raises:
     """Query point exactly on a cloud point returns distance 0."""
     var ctx = DeviceContext()
     var num = 10
@@ -97,7 +97,7 @@ fn test_gpu_closest_point_exact() raises:
     points.free()
 
 
-fn test_gpu_knn() raises:
+def test_gpu_knn() raises:
     """GPU kNN finds correct nearest neighbors."""
     var ctx = DeviceContext()
     var num = 20
@@ -134,7 +134,7 @@ fn test_gpu_knn() raises:
     points.free()
 
 
-fn test_gpu_range_query() raises:
+def test_gpu_range_query() raises:
     """GPU range query finds correct points within radius."""
     var ctx = DeviceContext()
     var num = 10
@@ -170,7 +170,7 @@ fn test_gpu_range_query() raises:
     points.free()
 
 
-fn test_gpu_range_query_empty() raises:
+def test_gpu_range_query_empty() raises:
     """GPU range query returns 0 when no points in range."""
     var ctx = DeviceContext()
     var num = 5
@@ -195,7 +195,7 @@ fn test_gpu_range_query_empty() raises:
     points.free()
 
 
-fn test_gpu_batch_queries() raises:
+def test_gpu_batch_queries() raises:
     """GPU handles multiple queries in parallel correctly."""
     var ctx = DeviceContext()
     var num = 100
@@ -229,7 +229,7 @@ fn test_gpu_batch_queries() raises:
     points.free()
 
 
-fn main() raises:
+def main() raises:
     test_gpu_closest_point()
     test_gpu_closest_point_exact()
     test_gpu_knn()

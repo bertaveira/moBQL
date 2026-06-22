@@ -12,29 +12,29 @@ Stack entries carry `(idx, dist)` so a later pop can be rejected cheaply if
 the cull radius has shrunk since the push.
 """
 
-from memory import UnsafePointer, alloc
-from collections import InlineArray
+from std.memory import UnsafePointer, alloc
+from std.collections import InlineArray
 from ...vec3 import Vec3
 from ...aabb import AABB3
 from ...bvh import BVHNode
 
 
-alias F32 = DType.float32
+comptime F32 = DType.float32
 
 # Shared CPU/GPU traversal stack depth. Matches cuBQL's stackSize constant
 # (shrinkingRadiusQuery.h:261). Bumped from 64 to leave headroom on long
 # degenerate chains.
-alias TRAVERSAL_STACK = 128
+comptime TRAVERSAL_STACK = 128
 
 
 trait ShrinkingRadiusCallback:
     """Callback for shrinking-radius traversal queries."""
 
-    fn process(mut self, prim_id: UInt32, max_sq_dist: Scalar[F32]) -> Scalar[F32]:
+    def process(mut self, prim_id: UInt32, max_sq_dist: Scalar[F32]) -> Scalar[F32]:
         ...
 
 
-fn shrinking_radius_query[
+def shrinking_radius_query[
     CallbackType: ShrinkingRadiusCallback,
 ](
     bvh_nodes: UnsafePointer[BVHNode[F32], MutAnyOrigin],

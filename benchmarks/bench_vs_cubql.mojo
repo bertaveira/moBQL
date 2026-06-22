@@ -17,10 +17,10 @@ Inputs are uniform [0, 100)^3 — same distribution as cuBQL's Wang-hash
 points but a different RNG. 5-run averaging gives stable numbers.
 """
 
-from time import perf_counter_ns
-from memory import UnsafePointer, alloc
-from random import rand
-from gpu.host import DeviceContext, DeviceBuffer
+from std.time import perf_counter_ns
+from std.memory import UnsafePointer, alloc
+from std.random import rand
+from std.gpu.host import DeviceContext, DeviceBuffer
 
 from mobql.vec3 import Vec3
 from mobql.bvh import VEC3_F32_COUNT, BinaryBVH
@@ -30,11 +30,11 @@ from mobql.builders.spatial_median import build_spatial_median
 from mobql.queries.kernels import closest_point_device, knn_device
 
 
-alias F32 = DType.float32
-alias U32 = DType.uint32
+comptime F32 = DType.float32
+comptime U32 = DType.uint32
 
 
-fn _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
+def _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     """Generate n random 3D points in [0, 100)^3 (same distribution as
     cuBQL's Wang-hash kernel, different RNG)."""
     var raw = alloc[Float32](n * 4)
@@ -50,7 +50,7 @@ fn _make_random_points(n: Int) -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     return points
 
 
-fn _fmt_ms(ns: UInt) -> String:
+def _fmt_ms(ns: UInt) -> String:
     """Format nanoseconds as "X.XX ms" — matches cuBQL's `%7.2f ms`."""
     var hundredths = (ns + UInt(5_000)) // UInt(10_000)  # round to 0.01 ms
     var whole = hundredths // UInt(100)
@@ -61,7 +61,7 @@ fn _fmt_ms(ns: UInt) -> String:
     return String(whole) + "." + frac_str + " ms"
 
 
-fn _print_build_row(label: String, ns: UInt):
+def _print_build_row(label: String, ns: UInt):
     """Format: `  10K      points:     X.XX ms` (cuBQL-style)."""
     var padded = label
     while len(padded) < 8:
@@ -71,10 +71,10 @@ fn _print_build_row(label: String, ns: UInt):
 
 # ── Build benchmarks ──────────────────────────────────────────────────────────
 
-alias N_BUILD_RUNS: Int = 5
+comptime N_BUILD_RUNS: Int = 5
 
 
-fn bench_build_lbvh(
+def bench_build_lbvh(
     ctx: DeviceContext,
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     n: Int,
@@ -98,7 +98,7 @@ fn bench_build_lbvh(
     return total // UInt(N_BUILD_RUNS)
 
 
-fn bench_build_sm(
+def bench_build_sm(
     ctx: DeviceContext,
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     n: Int,
@@ -121,7 +121,7 @@ fn bench_build_sm(
     return total // UInt(N_BUILD_RUNS)
 
 
-fn _fmt_ms3(ns: UInt) -> String:
+def _fmt_ms3(ns: UInt) -> String:
     """Format ns as fixed 3-decimal ms, right-justified to width 9 (matches
     cuBQL's `%9.3f`)."""
     var thousandths = (ns + UInt(500)) // UInt(1_000)  # round to 0.001 ms
@@ -136,7 +136,7 @@ fn _fmt_ms3(ns: UInt) -> String:
     return s
 
 
-fn bench_knn(
+def bench_knn(
     ctx: DeviceContext,
     bvh: BinaryBVH,
     d_queries: DeviceBuffer[F32],
@@ -163,7 +163,7 @@ fn bench_knn(
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 
-fn main() raises:
+def main() raises:
     var ctx = DeviceContext()
 
     print("=" * 64)
@@ -212,7 +212,7 @@ fn main() raises:
     var queries_host = _make_random_points(nq)
     var query_floats = nq * VEC3_F32_COUNT
     var h_queries = ctx.enqueue_create_host_buffer[F32](query_floats)
-    from memory import memcpy
+    from std.memory import memcpy
     memcpy(
         dest=h_queries.unsafe_ptr(),
         src=queries_host.bitcast[Float32](),

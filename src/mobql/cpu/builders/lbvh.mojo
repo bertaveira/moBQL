@@ -10,7 +10,7 @@ This implements the Karras (2012) parallel radix tree construction:
 CPU implementation.
 """
 
-from memory import UnsafePointer, alloc
+from std.memory import UnsafePointer, alloc
 
 from ...vec3 import Vec3
 from ...aabb import AABB3
@@ -19,7 +19,7 @@ from ..bvh import BinaryBVH
 from ...builders.config import BuildConfig
 
 
-fn _expand_bits_10(v: UInt32) -> UInt32:
+def _expand_bits_10(v: UInt32) -> UInt32:
     """Expand 10-bit integer into 30 bits by inserting 2 zeros between each bit.
 
     Used for 3D Morton code interleaving.
@@ -32,7 +32,7 @@ fn _expand_bits_10(v: UInt32) -> UInt32:
     return x
 
 
-fn morton_code_30bit[T: DType](
+def morton_code_30bit[T: DType](
     p: Vec3[T], scene_lo: Vec3[T], scene_hi: Vec3[T]
 ) -> UInt32:
     """Compute 30-bit Morton code for a point within a bounding box.
@@ -69,7 +69,7 @@ fn morton_code_30bit[T: DType](
     return _expand_bits_10(ix) * 4 + _expand_bits_10(iy) * 2 + _expand_bits_10(iz)
 
 
-fn _clz(v: UInt32) -> Int:
+def _clz(v: UInt32) -> Int:
     """Count leading zeros of a 32-bit unsigned integer."""
     if v == 0:
         return 32
@@ -92,7 +92,7 @@ fn _clz(v: UInt32) -> Int:
     return n
 
 
-fn _find_split(
+def _find_split(
     sorted_codes: UnsafePointer[UInt32, MutAnyOrigin],
     begin: Int,
     end: Int,
@@ -138,7 +138,7 @@ fn _find_split(
     return (True, lo)
 
 
-fn _radix_sort_morton(
+def _radix_sort_morton(
     codes: UnsafePointer[UInt32, MutAnyOrigin],
     indices: UnsafePointer[UInt32, MutAnyOrigin],
     n: Int,
@@ -179,7 +179,7 @@ fn _radix_sort_morton(
     temp_indices.free()
 
 
-fn build_lbvh[T: DType](
+def build_lbvh[T: DType](
     points: UnsafePointer[Vec3[T], MutAnyOrigin],
     num_prims: Int,
     config: BuildConfig = BuildConfig(),

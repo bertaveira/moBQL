@@ -17,14 +17,14 @@ Pipeline (all work on GPU, only a single UInt32 downloaded per iteration):
 9. Wrap device buffers as BinaryBVH.
 """
 
-from gpu.host import DeviceContext, DeviceBuffer, HostBuffer
-from gpu import thread_idx, block_idx, block_dim
-from gpu.sync import barrier
-from gpu.intrinsics import threadfence
-from gpu.memory import AddressSpace
-from memory import UnsafePointer, bitcast, memcpy, stack_allocation
-from math import inf
-from os.atomic import Atomic
+from std.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
+from std.gpu import thread_idx, block_idx, block_dim
+from std.gpu.sync import barrier
+from std.gpu.intrinsics import threadfence
+from std.gpu.memory import AddressSpace
+from std.memory import UnsafePointer, bitcast, memcpy, stack_allocation
+from std.math import inf
+from std.atomic import Atomic
 
 from moradix import radix_sort_keys
 
@@ -34,48 +34,48 @@ from ..bvh import BVHNode, HostBVH, BinaryBVH, VEC3_F32_COUNT, BVHNODE_F32_COUNT
 from .config import BuildConfig
 
 
-alias F32 = DType.float32
-alias U32 = DType.uint32
-alias U64 = DType.uint64
-alias I32 = DType.int32
-alias BLOCK_SIZE: Int = 256
+comptime F32 = DType.float32
+comptime U32 = DType.uint32
+comptime U64 = DType.uint64
+comptime I32 = DType.int32
+comptime BLOCK_SIZE: Int = 256
 
 # NodeState values (matches cuBQL builder_common.h enum NodeState).
-alias OPEN_BRANCH: UInt32 = 0
-alias OPEN_NODE: UInt32 = 1
-alias DONE_NODE_STATE: UInt32 = 2
+comptime OPEN_BRANCH: UInt32 = 0
+comptime OPEN_NODE: UInt32 = 1
+comptime DONE_NODE_STATE: UInt32 = 2
 
 # TempNode layout: 8 UInt32 slots per node (32 bytes, matches 3D AtomicBox footprint).
 # cuBQL uses a union of openBranch/openNode/doneNode; we reuse the same slots.
-alias TEMP_NODE_STRIDE: Int = 8
+comptime TEMP_NODE_STRIDE: Int = 8
 # openBranch: AtomicBox<3D float> + count + unused
-alias TNB_LO_X: Int = 0
-alias TNB_LO_Y: Int = 1
-alias TNB_LO_Z: Int = 2
-alias TNB_HI_X: Int = 3
-alias TNB_HI_Y: Int = 4
-alias TNB_HI_Z: Int = 5
-alias TNB_COUNT: Int = 6
-alias TNB_UNUSED: Int = 7
+comptime TNB_LO_X: Int = 0
+comptime TNB_LO_Y: Int = 1
+comptime TNB_LO_Z: Int = 2
+comptime TNB_HI_X: Int = 3
+comptime TNB_HI_Y: Int = 4
+comptime TNB_HI_Z: Int = 5
+comptime TNB_COUNT: Int = 6
+comptime TNB_UNUSED: Int = 7
 # openNode: offset + dim + tieBreaker + pos (aliases first 4 slots of openBranch)
-alias TNN_OFFSET: Int = 0
-alias TNN_DIM: Int = 1
-alias TNN_TIEBREAK: Int = 2
-alias TNN_POS: Int = 3
+comptime TNN_OFFSET: Int = 0
+comptime TNN_DIM: Int = 1
+comptime TNN_TIEBREAK: Int = 2
+comptime TNN_POS: Int = 3
 # doneNode: offset + count + unused[2] (aliases first 4 slots)
-alias TND_OFFSET: Int = 0
-alias TND_COUNT: Int = 1
+comptime TND_OFFSET: Int = 0
+comptime TND_COUNT: Int = 1
 
 # BVH admin bitfield layout (kept local; matches cuBQL/bvh.h offset:48|count:16).
-alias _OFFSET_BITS_GPU: UInt64 = 48
-alias _OFFSET_MASK_GPU: UInt64 = (UInt64(1) << _OFFSET_BITS_GPU) - UInt64(1)
+comptime _OFFSET_BITS_GPU: UInt64 = 48
+comptime _OFFSET_MASK_GPU: UInt64 = (UInt64(1) << _OFFSET_BITS_GPU) - UInt64(1)
 
 
 # ── Float ↔ sortable-int encoding (cuBQL AtomicBox style) ──
 
 
 @always_inline
-fn _encode_sortable(f: Float32) -> UInt32:
+def _encode_sortable(f: Float32) -> UInt32:
     """Encode a float32 into a UInt32 such that signed atomicMin/Max on the
     bit-pattern preserves float ordering. Matches cuBQL AtomicBox::encode
     (builder_common.h)."""
@@ -86,7 +86,7 @@ fn _encode_sortable(f: Float32) -> UInt32:
 
 
 @always_inline
-fn _decode_sortable(u: UInt32) -> Float32:
+def _decode_sortable(u: UInt32) -> Float32:
     """Inverse of `_encode_sortable`."""
     var bits = bitcast[I32](u)
     if (bits & Int32(-2147483648)) != 0:
@@ -97,7 +97,7 @@ fn _decode_sortable(u: UInt32) -> Float32:
 # ── initState: single-thread init of root + sentinel ──
 
 
-fn _init_state_kernel(
+def _init_state_kernel(
     build_state: UnsafePointer[UInt32, MutAnyOrigin],
     node_states: UnsafePointer[UInt32, MutAnyOrigin],
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
@@ -131,7 +131,7 @@ fn _init_state_kernel(
 # ── initPrims: assign every prim to node 0 ──
 
 
-fn _init_prims_kernel(
+def _init_prims_kernel(
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     prim_states: UnsafePointer[UInt64, MutAnyOrigin],
@@ -172,7 +172,7 @@ fn _init_prims_kernel(
 # ── selectSplits: decide leaf vs. split per open node ──
 
 
-fn _select_splits_kernel(
+def _select_splits_kernel(
     build_state: UnsafePointer[UInt32, MutAnyOrigin],
     node_states: UnsafePointer[UInt32, MutAnyOrigin],
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
@@ -339,12 +339,12 @@ fn _select_splits_kernel(
 # Reference: cuBQL/builder/cuda/sm_builder.h::updatePrims_shm. cuBQL uses
 # 512 threads × 8 passes; we mirror that.
 
-alias _SHM_BLOCK_SIZE: Int = 512
-alias _SHM_NUM_SLOTS: Int = 512
-alias _SHM_PASSES: Int = 8
+comptime _SHM_BLOCK_SIZE: Int = 512
+comptime _SHM_NUM_SLOTS: Int = 512
+comptime _SHM_PASSES: Int = 8
 
 
-fn _update_prims_shm_kernel(
+def _update_prims_shm_kernel(
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
     node_states: UnsafePointer[UInt32, MutAnyOrigin],
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
@@ -394,8 +394,7 @@ fn _update_prims_shm_kernel(
 
     var block_base = _SHM_PASSES * bid * _SHM_BLOCK_SIZE
 
-    @parameter
-    for pass_idx in range(_SHM_PASSES):
+    comptime for pass_idx in range(_SHM_PASSES):
         var prim_id_idx = block_base + pass_idx * _SHM_BLOCK_SIZE + tid
         if prim_id_idx >= num_prims:
             continue
@@ -511,7 +510,7 @@ fn _update_prims_shm_kernel(
 # ── writePrimsAndLeafOffsets: gather sorted primIDs, atomicMin leaf offsets ──
 
 
-fn _write_prims_and_leaf_offsets_kernel(
+def _write_prims_and_leaf_offsets_kernel(
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     bvh_prim_ids: UnsafePointer[UInt32, MutAnyOrigin],
     sorted_prim_states: UnsafePointer[UInt64, MutAnyOrigin],
@@ -545,7 +544,7 @@ fn _write_prims_and_leaf_offsets_kernel(
 # ── writeNodes: copy temp admin bits into final BVH node admin bitfield ──
 
 
-fn _write_nodes_kernel(
+def _write_nodes_kernel(
     temp_nodes: UnsafePointer[UInt32, MutAnyOrigin],
     final_nodes: UnsafePointer[Float32, MutAnyOrigin],
     num_nodes: Int,
@@ -580,7 +579,7 @@ fn _write_nodes_kernel(
 # ── Refit (cuBQL style: refitData[n] = (parentID<<1) | counter_bit) ──
 
 
-fn _refit_init_kernel(
+def _refit_init_kernel(
     final_nodes: UnsafePointer[Float32, MutAnyOrigin],
     refit_data: UnsafePointer[UInt32, MutAnyOrigin],
     num_nodes: Int,
@@ -610,7 +609,7 @@ fn _refit_init_kernel(
     refit_data[Int(offset) + 1] = marker
 
 
-fn _refit_run_kernel(
+def _refit_run_kernel(
     final_nodes: UnsafePointer[Float32, MutAnyOrigin],
     prim_ids: UnsafePointer[UInt32, MutAnyOrigin],
     points_raw: UnsafePointer[Float32, MutAnyOrigin],
@@ -699,7 +698,7 @@ fn _refit_run_kernel(
 # ── Utility: zero buffers ──
 
 
-fn _zero_u32_kernel(
+def _zero_u32_kernel(
     buf: UnsafePointer[UInt32, MutAnyOrigin], count: Int
 ):
     var gid = block_idx.x * block_dim.x + thread_idx.x
@@ -710,7 +709,7 @@ fn _zero_u32_kernel(
 # ── Host entrypoint ──
 
 
-fn build_spatial_median(
+def build_spatial_median(
     ctx: DeviceContext,
     points: UnsafePointer[Vec3[F32], MutAnyOrigin],
     num_points: Int,
@@ -748,7 +747,7 @@ fn build_spatial_median(
     return build_spatial_median_device(ctx, d_points^, num_points, config)
 
 
-fn build_spatial_median_device(
+def build_spatial_median_device(
     ctx: DeviceContext,
     var d_points: DeviceBuffer[F32],
     num_points: Int,
@@ -772,7 +771,7 @@ fn build_spatial_median_device(
 
 
     # initState
-    ctx.enqueue_function[_init_state_kernel, _init_state_kernel](
+    ctx.enqueue_function[_init_state_kernel](
         d_build_state,
         d_node_states,
         d_temp_nodes,
@@ -782,7 +781,7 @@ fn build_spatial_median_device(
 
     # initPrims
     var prim_blocks = (num_points + BLOCK_SIZE - 1) // BLOCK_SIZE
-    ctx.enqueue_function[_init_prims_kernel, _init_prims_kernel](
+    ctx.enqueue_function[_init_prims_kernel](
         d_points,
         d_temp_nodes,
         d_prim_states,
@@ -804,7 +803,7 @@ fn build_spatial_median_device(
             break
 
         var node_blocks = (num_nodes + BLOCK_SIZE - 1) // BLOCK_SIZE
-        ctx.enqueue_function[_select_splits_kernel, _select_splits_kernel](
+        ctx.enqueue_function[_select_splits_kernel](
             d_build_state,
             d_node_states,
             d_temp_nodes,
@@ -825,9 +824,7 @@ fn build_spatial_median_device(
         # targets outside the [node_begin, node_begin + _SHM_NUM_SLOTS) window.
         var shm_tile = _SHM_PASSES * _SHM_BLOCK_SIZE
         var shm_blocks = (num_points + shm_tile - 1) // shm_tile
-        ctx.enqueue_function[
-            _update_prims_shm_kernel, _update_prims_shm_kernel
-        ](
+        ctx.enqueue_function[_update_prims_shm_kernel](
             d_points,
             d_node_states,
             d_temp_nodes,
@@ -850,10 +847,7 @@ fn build_spatial_median_device(
 
     # Allocate bvh.primIDs and emit sorted primIDs + leaf offsets.
     var d_bvh_prim_ids = ctx.enqueue_create_buffer[U32](num_points)
-    ctx.enqueue_function[
-        _write_prims_and_leaf_offsets_kernel,
-        _write_prims_and_leaf_offsets_kernel,
-    ](
+    ctx.enqueue_function[_write_prims_and_leaf_offsets_kernel](
         d_temp_nodes,
         d_bvh_prim_ids,
         d_sorted,
@@ -867,7 +861,7 @@ fn build_spatial_median_device(
         num_nodes * BVHNODE_F32_COUNT
     )
     var final_blocks = (num_nodes + BLOCK_SIZE - 1) // BLOCK_SIZE
-    ctx.enqueue_function[_write_nodes_kernel, _write_nodes_kernel](
+    ctx.enqueue_function[_write_nodes_kernel](
         d_temp_nodes,
         d_final_nodes,
         num_nodes,
@@ -878,20 +872,20 @@ fn build_spatial_median_device(
     # Refit: init parent markers + run bottom-up.
     if num_nodes > 1:
         var d_refit = ctx.enqueue_create_buffer[U32](num_nodes)
-        ctx.enqueue_function[_zero_u32_kernel, _zero_u32_kernel](
+        ctx.enqueue_function[_zero_u32_kernel](
             d_refit,
             num_nodes,
             grid_dim=final_blocks,
             block_dim=BLOCK_SIZE,
         )
-        ctx.enqueue_function[_refit_init_kernel, _refit_init_kernel](
+        ctx.enqueue_function[_refit_init_kernel](
             d_final_nodes,
             d_refit,
             num_nodes,
             grid_dim=final_blocks,
             block_dim=BLOCK_SIZE,
         )
-        ctx.enqueue_function[_refit_run_kernel, _refit_run_kernel](
+        ctx.enqueue_function[_refit_run_kernel](
             d_final_nodes,
             d_bvh_prim_ids,
             d_points,

@@ -9,7 +9,7 @@ pattern replaces moBQL's earlier max-heap approach so that:
 """
 
 
-alias F32 = DType.float32
+comptime F32 = DType.float32
 
 
 struct Candidate(Copyable, Movable):
@@ -18,19 +18,19 @@ struct Candidate(Copyable, Movable):
     var prim_id: UInt32
     var sqr_dist: Scalar[F32]
 
-    fn __init__(out self):
+    def __init__(out self):
         self.prim_id = UInt32(0)
         self.sqr_dist = Scalar[F32](0)
 
-    fn __init__(out self, prim_id: UInt32, sqr_dist: Scalar[F32]):
+    def __init__(out self, prim_id: UInt32, sqr_dist: Scalar[F32]):
         self.prim_id = prim_id
         self.sqr_dist = sqr_dist
 
-    fn __copyinit__(out self, copy: Self):
+    def __init__(out self, *, copy: Self):
         self.prim_id = copy.prim_id
         self.sqr_dist = copy.sqr_dist
 
-    fn __moveinit__(out self, deinit take: Self):
+    def __init__(out self, *, deinit take: Self):
         self.prim_id = take.prim_id
         self.sqr_dist = take.sqr_dist
 
@@ -47,18 +47,18 @@ struct KNNState(Copyable, Movable):
     var num_found: Int
     var sqr_dist_max: Scalar[F32]
 
-    fn __init__(out self):
+    def __init__(out self):
         self.num_found = 0
         self.sqr_dist_max = Scalar[F32](0)
 
-    fn __init__(out self, num_found: Int, sqr_dist_max: Scalar[F32]):
+    def __init__(out self, num_found: Int, sqr_dist_max: Scalar[F32]):
         self.num_found = num_found
         self.sqr_dist_max = sqr_dist_max
 
-    fn __copyinit__(out self, copy: Self):
+    def __init__(out self, *, copy: Self):
         self.num_found = copy.num_found
         self.sqr_dist_max = copy.sqr_dist_max
 
-    fn __moveinit__(out self, deinit take: Self):
+    def __init__(out self, *, deinit take: Self):
         self.num_found = take.num_found
         self.sqr_dist_max = take.sqr_dist_max

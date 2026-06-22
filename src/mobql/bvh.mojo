@@ -1,8 +1,8 @@
 """BVH data structures: BVHNode, HostBVH, and the GPU-resident BinaryBVH."""
 
-from sys.info import size_of
-from gpu.host import DeviceContext, DeviceBuffer, HostBuffer
-from memory import UnsafePointer, alloc, memcpy
+from std.sys.info import size_of
+from std.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
+from std.memory import UnsafePointer, alloc, memcpy
 
 from .aabb import AABB3
 from .vec3 import Vec3
@@ -11,11 +11,11 @@ from .vec3 import Vec3
 # ── Shared node struct ──
 
 
-alias _COUNT_BITS: UInt64 = 16
-alias _OFFSET_BITS: UInt64 = 64 - _COUNT_BITS
-alias _OFFSET_MASK: UInt64 = (UInt64(1) << _OFFSET_BITS) - UInt64(1)
+comptime _COUNT_BITS: UInt64 = 16
+comptime _OFFSET_BITS: UInt64 = 64 - _COUNT_BITS
+comptime _OFFSET_MASK: UInt64 = (UInt64(1) << _OFFSET_BITS) - UInt64(1)
 # Max prims per leaf = 2^16 - 1 (matches cuBQL cap).
-alias MAX_LEAF_COUNT: Int = Int((UInt64(1) << _COUNT_BITS) - UInt64(1))
+comptime MAX_LEAF_COUNT: Int = Int((UInt64(1) << _COUNT_BITS) - UInt64(1))
 
 
 struct BVHNode[T: DType](TrivialRegisterPassable, Copyable):
@@ -32,48 +32,48 @@ struct BVHNode[T: DType](TrivialRegisterPassable, Copyable):
     var offset_and_count_bits: UInt64
 
     @always_inline
-    fn __init__(out self):
+    def __init__(out self):
         self.bounds = AABB3[Self.T]()
         self.offset_and_count_bits = UInt64(0)
 
     @always_inline
-    fn offset(self) -> UInt64:
+    def offset(self) -> UInt64:
         """Extract the 48-bit offset field."""
         return self.offset_and_count_bits & _OFFSET_MASK
 
     @always_inline
-    fn count(self) -> UInt32:
+    def count(self) -> UInt32:
         """Extract the 16-bit count field."""
         return UInt32(self.offset_and_count_bits >> _OFFSET_BITS)
 
     @always_inline
-    fn set_offset_count(mut self, offset: UInt64, count: UInt32):
+    def set_offset_count(mut self, offset: UInt64, count: UInt32):
         """Pack offset and count into the single UInt64 admin field."""
         self.offset_and_count_bits = (
             (offset & _OFFSET_MASK) | (UInt64(count) << _OFFSET_BITS)
         )
 
     @always_inline
-    fn is_leaf(self) -> Bool:
+    def is_leaf(self) -> Bool:
         return self.count() > UInt32(0)
 
     @always_inline
-    fn child_left_idx(self) -> Int:
+    def child_left_idx(self) -> Int:
         return Int(self.offset())
 
     @always_inline
-    fn child_right_idx(self) -> Int:
+    def child_right_idx(self) -> Int:
         return Int(self.offset()) + 1
 
     @staticmethod
-    fn make_leaf(bounds: AABB3[Self.T], offset: Int, count: Int) -> BVHNode[Self.T]:
+    def make_leaf(bounds: AABB3[Self.T], offset: Int, count: Int) -> BVHNode[Self.T]:
         var node = BVHNode[Self.T]()
         node.bounds = bounds
         node.set_offset_count(UInt64(offset), UInt32(count))
         return node
 
     @staticmethod
-    fn make_inner(bounds: AABB3[Self.T], left_child_idx: Int) -> BVHNode[Self.T]:
+    def make_inner(bounds: AABB3[Self.T], left_child_idx: Int) -> BVHNode[Self.T]:
         var node = BVHNode[Self.T]()
         node.bounds = bounds
         # Inner node: count=0 sentinel, offset points to left child.
@@ -95,13 +95,16 @@ struct HostBVH[T: DType](Movable):
     var num_nodes: Int
     var num_prims: Int
 
-    fn __init__(out self):
-        self.nodes = UnsafePointer[BVHNode[Self.T], MutAnyOrigin]()
-        self.prim_ids = UnsafePointer[UInt32, MutAnyOrigin]()
+    def __init__(out self):
+        # Empty BVH: zero-size allocations (never dereferenced or freed, since
+        # __del__ guards on num_* > 0). Mojo 1.0 removed the null UnsafePointer
+        # default constructor, so we can no longer hold a bare null here.
+        self.nodes = alloc[BVHNode[Self.T]](0)
+        self.prim_ids = alloc[UInt32](0)
         self.num_nodes = 0
         self.num_prims = 0
 
-    fn __init__(out self, num_nodes: Int, num_prims: Int):
+    def __init__(out self, num_nodes: Int, num_prims: Int):
         self.num_nodes = num_nodes
         self.num_prims = num_prims
         self.nodes = alloc[BVHNode[Self.T]](num_nodes)
@@ -111,22 +114,22 @@ struct HostBVH[T: DType](Movable):
         for i in range(num_prims):
             self.prim_ids[i] = UInt32(0)
 
-    fn __moveinit__(out self, deinit take: Self):
+    def __init__(out self, *, deinit take: Self):
         self.nodes = take.nodes
         self.prim_ids = take.prim_ids
         self.num_nodes = take.num_nodes
         self.num_prims = take.num_prims
 
-    fn __del__(deinit self):
+    def __del__(deinit self):
         if self.num_nodes > 0:
             self.nodes.free()
         if self.num_prims > 0:
             self.prim_ids.free()
 
-    fn root(self) -> BVHNode[Self.T]:
+    def root(self) -> BVHNode[Self.T]:
         return self.nodes[0]
 
-    fn is_valid(self) -> Bool:
+    def is_valid(self) -> Bool:
         """Basic validity check: has nodes and prims."""
         return self.num_nodes > 0 and self.num_prims > 0
 
@@ -134,13 +137,13 @@ struct HostBVH[T: DType](Movable):
 # ── GPU-resident BVH ──
 
 
-alias F32 = DType.float32
-alias U32 = DType.uint32
+comptime F32 = DType.float32
+comptime U32 = DType.uint32
 
 # Number of float32 values per BVHNode
-alias BVHNODE_F32_COUNT = size_of[BVHNode[F32]]() // size_of[Float32]()
+comptime BVHNODE_F32_COUNT = size_of[BVHNode[F32]]() // size_of[Float32]()
 # Number of float32 values per Vec3
-alias VEC3_F32_COUNT = size_of[Vec3[F32]]() // size_of[Float32]()
+comptime VEC3_F32_COUNT = size_of[Vec3[F32]]() // size_of[Float32]()
 
 
 struct BinaryBVH(Movable):
@@ -159,7 +162,7 @@ struct BinaryBVH(Movable):
     var num_prims: Int
     var num_points: Int
 
-    fn __init__(out self, ctx: DeviceContext) raises:
+    def __init__(out self, ctx: DeviceContext) raises:
         """Create an empty BinaryBVH."""
         self.d_nodes = ctx.enqueue_create_buffer[F32](1)
         self.d_prim_ids = ctx.enqueue_create_buffer[U32](1)
@@ -168,7 +171,7 @@ struct BinaryBVH(Movable):
         self.num_prims = 0
         self.num_points = 0
 
-    fn __moveinit__(out self, deinit take: Self):
+    def __init__(out self, *, deinit take: Self):
         self.d_nodes = take.d_nodes^
         self.d_prim_ids = take.d_prim_ids^
         self.d_points = take.d_points^
@@ -177,7 +180,7 @@ struct BinaryBVH(Movable):
         self.num_points = take.num_points
 
     @staticmethod
-    fn from_host(
+    def from_host(
         ctx: DeviceContext,
         bvh: HostBVH[F32],
         points: UnsafePointer[Vec3[F32], MutAnyOrigin],
@@ -238,7 +241,7 @@ struct BinaryBVH(Movable):
         return result^
 
     @staticmethod
-    fn from_device(
+    def from_device(
         var d_nodes: DeviceBuffer[F32],
         var d_prim_ids: DeviceBuffer[U32],
         var d_points: DeviceBuffer[F32],

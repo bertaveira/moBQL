@@ -15,9 +15,9 @@ Or:       mojo run -I src -I external/moradix/src benchmarks/validate_vs_cubql.m
           (expects validate_cubql to have populated `dir`, default `benchmarks/_val`)
 """
 
-from sys import argv
-from memory import UnsafePointer, alloc
-from gpu.host import DeviceContext
+from std.sys import argv
+from std.memory import UnsafePointer, alloc
+from std.gpu.host import DeviceContext
 
 from mobql.vec3 import Vec3
 from mobql.builders.config import BuildConfig
@@ -25,18 +25,18 @@ from mobql.builders.lbvh import build_lbvh
 from mobql.queries.kernels import closest_point, knn
 
 
-alias F32 = DType.float32
-alias K = 10
+comptime F32 = DType.float32
+comptime K = 10
 
 
-fn _read_file(path: String) raises -> String:
+def _read_file(path: String) raises -> String:
     var s: String
     with open(path, "r") as f:
         s = f.read()
     return s
 
 
-fn _read_points(
+def _read_points(
     path: String, mut n: Int
 ) raises -> UnsafePointer[Vec3[F32], MutAnyOrigin]:
     """Parse a `points.txt`/`queries.txt` file (one "x y z" per line).
@@ -60,7 +60,7 @@ fn _read_points(
     return pts
 
 
-fn _read_ints_per_line(path: String, per_line: Int) raises -> List[Int]:
+def _read_ints_per_line(path: String, per_line: Int) raises -> List[Int]:
     """Flatten a file of whitespace-separated ints into one list."""
     var text = _read_file(path)
     var lines = text.split("\n")
@@ -76,7 +76,7 @@ fn _read_ints_per_line(path: String, per_line: Int) raises -> List[Int]:
     return out^
 
 
-fn _sqdist(
+def _sqdist(
     pts: UnsafePointer[Vec3[F32], MutAnyOrigin], i: Int, q: Vec3[F32]
 ) -> Float64:
     var dx = Float64(pts[i].x()) - Float64(q.x())
@@ -85,12 +85,12 @@ fn _sqdist(
     return dx * dx + dy * dy + dz * dz
 
 
-fn _close(a: Float64, b: Float64) -> Bool:
+def _close(a: Float64, b: Float64) -> Bool:
     var hi = a if a > b else b
     return abs(a - b) <= 1e-4 * hi + 1e-4
 
 
-fn main() raises:
+def main() raises:
     var args = argv()
     var dir = String("benchmarks/_val")
     if len(args) > 1:
